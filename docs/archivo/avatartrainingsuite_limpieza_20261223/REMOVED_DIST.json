@@ -1,0 +1,65 @@
+﻿{
+    "schema":  "trazo.cleanup.removed_dist/1",
+    "timestamp_utc":  "2026-12-24T02:37:09.8538360Z",
+    "new_main_sha256":  "92d4a3d9727e89dc4386784b305253034e99e59e51facadffd7c891580a56438",
+    "backup_old_main":  "build/AvatarTrainingSuite_pre_t3rgb_20261223.exe",
+    "backup_old_main_sha256":  "48fecebff77ea31203221761ec701e94069301022b814e556858356beb4bbf42",
+    "reason":  "Copias variantes antiguas de AvatarTrainingSuite y paquete fuente desactualizado; la fuente viva y el binario principal nuevo se conservan.",
+    "removed":  [
+                    {
+                        "sha256":  "b43c9e43360ee30eeb7a254d0539ffb8209603667aa810ce13b1a439b7c61a47",
+                        "name":  "AvatarTrainingSuite_admision_local.exe",
+                        "bytes":  675114
+                    },
+                    {
+                        "sha256":  "f0d673f1663bd619095b42143907b1720cfdcc2a3ef27f053d45027d1e5b57e5",
+                        "name":  "AvatarTrainingSuite_boton_unico.exe",
+                        "bytes":  676917
+                    },
+                    {
+                        "sha256":  "4b3b939987e2e7c68f616e2cbd542e4484c6cb55fa1cd1015d6543b43d644fb5",
+                        "name":  "AvatarTrainingSuite_modules.exe",
+                        "bytes":  709793
+                    },
+                    {
+                        "sha256":  "9bf6ec0fb294a7f1956b24813752f47b7537a7bd86b58562e474419f7335c414",
+                        "name":  "AvatarTrainingSuite_selfcheck_async.exe",
+                        "bytes":  710817
+                    },
+                    {
+                        "sha256":  "ad1717e42db59194fc210819c7e8ba13ed3b559ed5c382511a7cf8a11018767a",
+                        "name":  "AvatarTrainingSuite_selfcheck_test.exe",
+                        "bytes":  710817
+                    },
+                    {
+                        "sha256":  "92d4a3d9727e89dc4386784b305253034e99e59e51facadffd7c891580a56438",
+                        "name":  "AvatarTrainingSuite_t3rgb.exe",
+                        "bytes":  717526
+                    },
+                    {
+                        "sha256":  "daa1785e82b50b5d7897e58abe3c8a82b37f06e32a6b8b30aba3525b661fb5cd",
+                        "name":  "AvatarTrainingSuite_ui_limpia.exe",
+                        "bytes":  674992
+                    },
+                    {
+                        "sha256":  "48fecebff77ea31203221761ec701e94069301022b814e556858356beb4bbf42",
+                        "name":  "AvatarTrainingSuite_volume_test.exe",
+                        "bytes":  711329
+                    },
+                    {
+                        "sha256":  "0d1c51c4b8abe859f7868e71db74fa1030878c6f39526370654a01fb6b193858",
+                        "name":  "AvatarTrainingSuite_wireframe.exe",
+                        "bytes":  676917
+                    },
+                    {
+                        "sha256":  "5a3e0e334439c368dd26b46b3b9be6f05d809291102fb032e9a000bc25e45f14",
+                        "name":  "AvatarTrainingSuite-source.zip",
+                        "bytes":  409643878
+                    },
+                    {
+                        "sha256":  "9b5765687a0813a616f9b60bf361d210004bf44abf7339befdd31b896ff6b81c",
+                        "name":  "AvatarTrainingSuite-source.zip.sha256",
+                        "bytes":  98
+                    }
+                ]
+}

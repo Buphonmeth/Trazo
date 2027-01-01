@@ -1,0 +1,43 @@
+import bpy,bmesh,os,math
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT,'assets','blender','video_hull_frame0_remesh_v2_candidate.blend'))
+ob=next(o for o in bpy.data.objects if o.type=='MESH'); me=ob.data
+bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); me.update()
+for u in list(me.uv_layers): me.uv_layers.remove(u)
+uvl=me.uv_layers.new(name='UVMap'); W,H=1280,720; cf,cs,cb=229.0,637.5,1061.0
+bvh=BVHTree.FromPolygons([v.co.copy() for v in me.vertices],[tuple(p.vertices) for p in me.polygons],all_triangles=False)
+views=[('front',Vector((0,-1,0))),('side',Vector((1,0,0))),('back',Vector((0,1,0)))]
+nvis=0; nun=0
+for poly in me.polygons:
+ n=poly.normal.copy(); c=poly.center.copy(); best=None
+ for mode,d in views:
+  score=n.dot(d)
+  if score<=0.02: continue
+  hit=bvh.ray_cast(c+n*0.0008,d,2.0)
+  visible=(hit[0] is None) or (hit[3] is None) or (hit[3]>1.0)
+  if visible:
+   best=(mode,d,score); break
+ if best is None:
+  poly.material_index=1; nun+=1
+  for li in poly.loop_indices: uvl.data[li].uv=(0.0,0.0)
+  continue
+ nvis+=1; mode=best[0]
+ for li in poly.loop_indices:
+  co=me.vertices[me.loops[li].vertex_index].co; px_y=H/2.0-co.z*H
+  if mode=='side': px_x=cs+co.y*H
+  elif mode=='back': px_x=cb-co.x*H
+  else: px_x=cf+co.x*H
+  uvl.data[li].uv=(px_x/(W-1),1.0-px_y/(H-1))
+print('UV_VISIBLE',nvis,'UV_NEUTRAL',nun,flush=True)
+mat=bpy.data.materials.new('Video_Frame000_Pixeles'); mat.use_nodes=True; nt=mat.node_tree; nt.nodes.clear(); out=nt.nodes.new('ShaderNodeOutputMaterial'); em=nt.nodes.new('ShaderNodeEmission'); tex=nt.nodes.new('ShaderNodeTexImage'); img=bpy.data.images.load(os.path.join(ROOT,'build','video_frame_000.png')); img.colorspace_settings.name='sRGB'; tex.image=img; tex.extension='EXTEND'; tex.interpolation='Linear'; nt.links.new(tex.outputs['Color'],em.inputs['Color']); nt.links.new(em.outputs[0],out.inputs['Surface'])
+neutral=bpy.data.materials.new('Neutral_sin_vista'); neutral.use_nodes=True; nt2=neutral.node_tree; nt2.nodes.clear(); o2=nt2.nodes.new('ShaderNodeOutputMaterial'); e2=nt2.nodes.new('ShaderNodeEmission'); e2.inputs['Color'].default_value=(.18,.18,.20,1); nt2.links.new(e2.outputs[0],o2.inputs['Surface'])
+me.materials.clear(); me.materials.append(mat); me.materials.append(neutral)
+for poly in me.polygons:
+ if poly.material_index>1: poly.material_index=0
+sc=bpy.context.scene; cam=sc.camera; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=8; sc.cycles.use_denoising=False; sc.view_settings.view_transform='Standard'; sc.view_settings.look='None'; sc.render.image_settings.file_format='PNG'; sc.render.resolution_x=720; sc.render.resolution_y=720; sc.render.resolution_percentage=100
+def render(az,name):
+ cam.location=(math.sin(math.radians(az))*3,-math.cos(math.radians(az))*3,0); cam.rotation_euler=(Vector((0,0,0))-cam.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=os.path.join(ROOT,'docs','media','3d',name); bpy.ops.render.render(write_still=True); print('REMV_UV_RENDER',name,flush=True)
+render(0,'video_hull_frame0_remesh_v2_uvcover_front.png'); render(90,'video_hull_frame0_remesh_v2_uvcover_side.png'); render(180,'video_hull_frame0_remesh_v2_uvcover_back.png'); render(35,'video_hull_frame0_remesh_v2_uvcover_threequarter.png')
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'assets','blender','video_hull_frame0_remesh_v2_uvcover_candidate.blend')); print('REMV_UV_SAVED',flush=True)

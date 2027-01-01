@@ -1,0 +1,2022 @@
+{
+  "schema": "trazo.plan_conexion_scripts/1",
+  "source_audit": "docs\\AUDITORIA_CONEXION_HERRAMIENTAS.json",
+  "counts": {
+    "YA_CONECTADA": 15,
+    "YA_ENCADENADA_INDIRECTA": 22,
+    "MANTENIMIENTO_NO_PRODUCTO": 18,
+    "REVISAR_MANUAL": 56,
+    "EXPERIMENTO_NO_AUTO": 24,
+    "MANUAL_MODELO": 66,
+    "AUTO_MEDICION": 25,
+    "AUTO_REFERENCIA": 2,
+    "AUTO_POSE": 4,
+    "AUTO_EVALUACION_FORMA": 2,
+    "AUTO_OBSERVAR_REFERENCIA": 18
+  },
+  "automatic_queue": {
+    "AUTO_OBSERVAR_REFERENCIA": [
+      "trazo_rgb_dense_silhouette_r2a.py",
+      "trazo_rgb_integration.py",
+      "trazo_rgb_landmark_descriptors_r0b.py",
+      "trazo_rgb_landmark_impute_r1e.py",
+      "trazo_rgb_observer_onnx.py",
+      "trazo_rgb_observer_onnx_r0c.py",
+      "trazo_rgb_part_proportions.py",
+      "trazo_rgb_part_stability.py",
+      "trazo_rgb_pose_bias_r1c_b2.py",
+      "trazo_rgb_pose_camera_r1.py",
+      "trazo_rgb_pose_camera_r1b.py",
+      "trazo_rgb_pose_graph_r1e_b3.py",
+      "trazo_rgb_pose_impute_r1e_b.py",
+      "trazo_rgb_pose_impute_r1e_b2.py",
+      "trazo_rgb_pose_kinematics_r1c_b1.py",
+      "trazo_rgb_silhouette_batch_r2b.py",
+      "trazo_rgb_silhouette_signature_r1d.py",
+      "trazo_rgb_solver_align.py"
+    ],
+    "AUTO_POSE": [
+      "trazo_pose_gait_metrics.py",
+      "trazo_pose_mask_carve.py",
+      "trazo_pose_preview.py",
+      "trazo_pose_sideback_normalize.py"
+    ],
+    "AUTO_MEDICION": [
+      "measure_raphael_reference_video.py",
+      "measure_references.py",
+      "measure_reticula_reference.py",
+      "measure_rig_reference_video.py",
+      "trazo_body_integrator.py",
+      "trazo_body_part_thickness.py",
+      "trazo_body_thickness_calibrated.py",
+      "trazo_landmark_consensus_refine.py",
+      "trazo_landmark_quality_filter.py",
+      "trazo_landmark_stress_tests.py",
+      "trazo_landmark_visibility_eval.py",
+      "trazo_measurement_audit.py",
+      "trazo_measurement_audit_postfix.py",
+      "trazo_multihmr_anny_probe.py",
+      "trazo_multihmr_landmarks_compare.py",
+      "trazo_multihmr_pose_silhouette.py",
+      "trazo_multihmr_raphael_orig_probe.py",
+      "trazo_proportion_benchmark_validate.py",
+      "trazo_proportion_compare.py",
+      "trazo_proportion_estimate.py",
+      "trazo_proportion_grade_estimate.py",
+      "trazo_proportion_grade_fresh_e01.py",
+      "trazo_sapiens2_nude_refs.py",
+      "trazo_sapiens2_pointmap_probe.py",
+      "trazo_sapiens2_probe_summary.py"
+    ],
+    "AUTO_REFERENCIA": [
+      "trazo_dense_contour_landmarks.py",
+      "trazo_dense_interior_landmarks.py"
+    ],
+    "AUTO_EVALUACION_FORMA": [
+      "trazo_r6_choices.py",
+      "trazo_r6_homogeneous.py"
+    ]
+  },
+  "manual_model": [
+    "blender_additive_volume_voxel.py",
+    "blender_anatomy.py",
+    "blender_bake_eval_and_dose.py",
+    "blender_bake_pixel_details.py",
+    "blender_clean_voxel_mesh.py",
+    "blender_cleft_profile_metrics.py",
+    "blender_collision_relax.py",
+    "blender_contact_normal_relax.py",
+    "blender_crease_groove_field.py",
+    "blender_geometry_fit.py",
+    "blender_local_smooth_crease.py",
+    "blender_mesh_anthropometry.py",
+    "blender_mpfb_anime.py",
+    "blender_mpfb_anime_assets.py",
+    "blender_mpfb_anime_toon.py",
+    "blender_mpfb_assets_test.py",
+    "blender_mpfb_base_body.py",
+    "blender_mpfb_base_body_candidate_med20261221.py",
+    "blender_mpfb_base_body_candidate_R5.py",
+    "blender_mpfb_base_body_candidate_R5_v2.py",
+    "blender_mpfb_base_body_candidate_R5_v3.py",
+    "blender_mpfb_base_body_candidate_R5_v4.py",
+    "blender_mpfb_fashion.py",
+    "blender_mpfb_human.py",
+    "blender_mpfb_pose.py",
+    "blender_mpfb_variants.py",
+    "blender_multiview_samples.py",
+    "blender_personaje_import.py",
+    "blender_pixel_projection.py",
+    "blender_pose_match_ref04.py",
+    "blender_proportion_benchmark.py",
+    "blender_proportion_fresh_e01.py",
+    "blender_proportion_morph_basis.py",
+    "blender_proportion_validate_estimate.py",
+    "blender_proportion_validate_fresh_e01.py",
+    "blender_refine_mesh_ref04.py",
+    "blender_render_mesh_preview.py",
+    "blender_s01_checkpoint_measure.py",
+    "blender_sdf_dilate_existing.py",
+    "blender_t3_candidate_v01.py",
+    "blender_t3_candidate_v03_legs.py",
+    "blender_t3_morph_tests.py",
+    "blender_t3_rgb_posebank_r1e_b.py",
+    "blender_t3_rgb_rig_ref_r1c.py",
+    "blender_t3_s0_known_legs.py",
+    "blender_t3_showcase_v02.py",
+    "blender_t3_triangle_annotations.py",
+    "blender_t3_v03_experiments.py",
+    "blender_transfer_delta_to_shapekey.py",
+    "blender_transfer_sdf_delta_local.py",
+    "blender_vrm_render.py",
+    "export_test_hull.py",
+    "remesh_video_hull_frame0.py",
+    "remesh_video_hull_frame0_v2.py",
+    "render_calibration_phantom.py",
+    "render_proj_test.py",
+    "render_screens.py",
+    "render_video_hull.py",
+    "render_video_hull_frame0.py",
+    "texture_remesh_v2_uvcover.py",
+    "texture_remesh_v2_uvfront.py",
+    "texture_remesh_v2_uvvideo.py",
+    "texture_video_hull_frame0.py",
+    "texture_video_hull_frame0_multiview.py",
+    "trazo_candidate_app_metrics.py",
+    "trazo_candidate_v03_app_metrics.py"
+  ],
+  "experiments_no_auto": [
+    "blender_additive_breast_volume.py",
+    "blender_blend_sculpt_delta_dose.py",
+    "blender_breast_cloth_bake.py",
+    "blender_t3_breast_normal_inflate.py",
+    "blender_t3_breast_origin_control.py",
+    "blender_t3_breast_origin_control_v02.py",
+    "blender_t3_breast_origin_control_v03.py",
+    "blender_t3_breast_sculpt_fusion.py",
+    "blender_t3_breast_volume_control.py",
+    "blender_t3_breast_volume_preview.py",
+    "blender_t3_new_breast_volume.py",
+    "blender_t3_r6_samples.py",
+    "blender_t3_sculpt_session_init.py",
+    "breast_cloth_probe.py",
+    "trazo_breast_normal_inflate_samples.py",
+    "trazo_breast_origin_samples.py",
+    "trazo_breast_origin_samples_v02.py",
+    "trazo_breast_origin_samples_v03.py",
+    "trazo_breast_sculpt_fusion_samples.py",
+    "trazo_breast_volume_control.py",
+    "trazo_breast_volume_new_samples.py",
+    "trazo_breast_volume_samples.py",
+    "trazo_r6_samples.py",
+    "trazo_sculpt_session.py"
+  ],
+  "maintenance_no_product": [
+    "audit_reference_measurements.py",
+    "build_ref04_relief.py",
+    "build_ref04_relief_v2.py",
+    "build_ref04_relief_v3.py",
+    "build_video_loft.py",
+    "build_video_loft_v2.py",
+    "build_win.py",
+    "synthetic_dataset.py",
+    "test_simetria_contralateral.py",
+    "trazo_audit_estimator_c.py",
+    "trazo_audit_f0_real_video.py",
+    "trazo_audit_fresh_e01.py",
+    "trazo_audit_uncertainty_d.py",
+    "trazo_build_fresh_e01.py",
+    "trazo_build_fresh_reticle_e01.py",
+    "trazo_build_observations_v2.py",
+    "trazo_build_visible_reticle_v2.py",
+    "trazo_state_audit.py"
+  ],
+  "unclassified": [
+    "auto_measure_pose_set.py",
+    "auto_measure_references.py",
+    "calibrate_synthetic_phantom.py",
+    "check_scope.py",
+    "clean_video_hull_frame0.py",
+    "estetica_lote.py",
+    "fix_t3_accessories.py",
+    "gen_reference_demo.py",
+    "prompts_trazo.py",
+    "prompts_ui.py",
+    "trazo_add_semantic_landmarks_rtmw.py",
+    "trazo_anatomy_targets.py",
+    "trazo_anny_identifiability.py",
+    "trazo_anny_identifiability_2views.py",
+    "trazo_anny_probe.py",
+    "trazo_areola_palette.py",
+    "trazo_base3d.py",
+    "trazo_carve_normalized.py",
+    "trazo_carve_sync_frames.py",
+    "trazo_character.py",
+    "trazo_character_preview.py",
+    "trazo_coordinate_contract.py",
+    "trazo_cp1_observation01.py",
+    "trazo_diagnose_t2_v1.py",
+    "trazo_estimator_c_fresh_e01.py",
+    "trazo_fit.py",
+    "trazo_geometry_fit.py",
+    "trazo_inventory_video_candidates_f1.py",
+    "trazo_inverse_wireframe_check.py",
+    "trazo_look.py",
+    "trazo_look_preview.py",
+    "trazo_marks2d.py",
+    "trazo_marks_v2.py",
+    "trazo_morph_leg_sensitivity.py",
+    "trazo_morph_leg_silhouette_sensitivity.py",
+    "trazo_multiview_calibrate.py",
+    "trazo_notificacion.py",
+    "trazo_objective_v2.py",
+    "trazo_pose.py",
+    "trazo_preserve_db_blocks.py",
+    "trazo_raphael_extension2_register.py",
+    "trazo_raphael_extension_register.py",
+    "trazo_regularized_dense_v02.py",
+    "trazo_regularized_pilot.py",
+    "trazo_reticle_inverse_estimator.py",
+    "trazo_showcase_app_metrics.py",
+    "trazo_t3_reference_alignment.py",
+    "trazo_triangle_overlay.py",
+    "trazo_uncertainty_d.py",
+    "trazo_uncertainty_d_fresh_e01.py",
+    "trazo_upscaled_raphael_eval.py",
+    "trazo_video_motion_audit.py",
+    "trazo_voxel_mesh_build.py",
+    "trazo_wardrobe.py",
+    "trazo_wardrobe_integrator.py",
+    "u_curve_correction.py"
+  ],
+  "entries": [
+    {
+      "name": "app_selfcheck_bridge.py",
+      "category": "app",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "app_volume_bridge.py",
+      "category": "app",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "app_wireframe_selfcheck.py",
+      "category": "app",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "audit_reference_measurements.py",
+      "category": "audit",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "auto_measure_pose_set.py",
+      "category": "auto",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "auto_measure_references.py",
+      "category": "auto",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "blender_additive_breast_volume.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_additive_volume_voxel.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_anatomy.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_bake_eval_and_dose.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_bake_pixel_details.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_blend_sculpt_delta_dose.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_breast_cloth_bake.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_clean_voxel_mesh.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_cleft_profile_metrics.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_collision_relax.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_contact_normal_relax.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_cp2_pose07.py",
+      "category": "blender",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "blender_crease_groove_field.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_geometry_fit.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_local_smooth_crease.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mesh_anthropometry.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_anime.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_anime_assets.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_anime_toon.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_assets_test.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_base_body.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_med20261221.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5_v2.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5_v3.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5_v4.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_fashion.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_human.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_morph.py",
+      "category": "blender",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "blender_mpfb_pose.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_mpfb_variants.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_multiview_samples.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_personaje_import.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_pixel_projection.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_pose_match_ref04.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_proportion_benchmark.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_proportion_fresh_e01.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_proportion_morph_basis.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_proportion_validate_estimate.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_proportion_validate_fresh_e01.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_refine_mesh_ref04.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_render_mesh_preview.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_s01_checkpoint_measure.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_sdf_dilate_existing.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_breast_normal_inflate.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_breast_origin_control.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_breast_origin_control_v02.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_breast_origin_control_v03.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_breast_sculpt_fusion.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_breast_volume_control.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_breast_volume_preview.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_candidate_v01.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_candidate_v03_legs.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_editor_apply.py",
+      "category": "blender",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "blender_t3_morph_tests.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_new_breast_volume.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_r6_samples.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_rgb_posebank_r1e_b.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_rgb_rig_ref_r1c.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_s0_known_legs.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_sculpt_session_init.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "blender_t3_showcase_v02.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_triangle_annotations.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_t3_v03_experiments.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_transfer_delta_to_shapekey.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_transfer_sdf_delta_local.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "blender_voxel_region_volumes.py",
+      "category": "blender",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "blender_vrm_render.py",
+      "category": "blender",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "breast_cloth_probe.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "build_ref04_relief.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "build_ref04_relief_v2.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "build_ref04_relief_v3.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "build_video_loft.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "build_video_loft_v2.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "build_win.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "calibrate_synthetic_phantom.py",
+      "category": "calibrate",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "check_scope.py",
+      "category": "check",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "clean_video_hull_frame0.py",
+      "category": "clean",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "comfy_bridge.py",
+      "category": "comfy",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "estetica_lote.py",
+      "category": "estetica",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "export_test_hull.py",
+      "category": "export",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "fix_t3_accessories.py",
+      "category": "fix",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "gen_reference_demo.py",
+      "category": "gen",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "makehuman_bridge.py",
+      "category": "makehuman",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "measure_raphael_reference_video.py",
+      "category": "measure",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "measure_references.py",
+      "category": "measure",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "measure_reticula_reference.py",
+      "category": "measure",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "measure_rig_reference_video.py",
+      "category": "measure",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "onnx_engine.py",
+      "category": "onnx",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "prompts_trazo.py",
+      "category": "prompts",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "prompts_ui.py",
+      "category": "prompts",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "refs_privadas.py",
+      "category": "refs",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "remesh_video_hull_frame0.py",
+      "category": "remesh",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "remesh_video_hull_frame0_v2.py",
+      "category": "remesh",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "render_calibration_phantom.py",
+      "category": "render",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "render_proj_test.py",
+      "category": "render",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "render_screens.py",
+      "category": "render",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "render_video_hull.py",
+      "category": "render",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "render_video_hull_frame0.py",
+      "category": "render",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "synthetic_dataset.py",
+      "category": "synthetic",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "test_local_infra_t3rgb.py",
+      "category": "test",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "test_simetria_contralateral.py",
+      "category": "test",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "texture_remesh_v2_uvcover.py",
+      "category": "texture",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "texture_remesh_v2_uvfront.py",
+      "category": "texture",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "texture_remesh_v2_uvvideo.py",
+      "category": "texture",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "texture_video_hull_frame0.py",
+      "category": "texture",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "texture_video_hull_frame0_multiview.py",
+      "category": "texture",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "trazo_add_semantic_landmarks_rtmw.py",
+      "category": "add",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_anatomy_targets.py",
+      "category": "anatomy",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_anny_identifiability.py",
+      "category": "anny",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_anny_identifiability_2views.py",
+      "category": "anny",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_anny_probe.py",
+      "category": "anny",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_app_worker.py",
+      "category": "app",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_areola_palette.py",
+      "category": "areola",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_audit_estimator_c.py",
+      "category": "audit",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_audit_f0_real_video.py",
+      "category": "audit",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_audit_fresh_e01.py",
+      "category": "audit",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_audit_uncertainty_d.py",
+      "category": "audit",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_base3d.py",
+      "category": "base3d.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_body_integrator.py",
+      "category": "body",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_body_part_thickness.py",
+      "category": "body",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_body_thickness_calibrated.py",
+      "category": "body",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_breast_normal_inflate_samples.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_origin_samples.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_origin_samples_v02.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_origin_samples_v03.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_sculpt_fusion_samples.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_volume_control.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_volume_new_samples.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_breast_volume_samples.py",
+      "category": "breast",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_build_fresh_e01.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_build_fresh_reticle_e01.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_build_observations_v2.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_build_visible_reticle_v2.py",
+      "category": "build",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_candidate_app_metrics.py",
+      "category": "candidate",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "trazo_candidate_v03_app_metrics.py",
+      "category": "candidate",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANUAL_MODELO",
+      "when": "acción explícita de edición/render/export"
+    },
+    {
+      "name": "trazo_carve_normalized.py",
+      "category": "carve",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_carve_sync_frames.py",
+      "category": "carve",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_character.py",
+      "category": "character.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_character_preview.py",
+      "category": "character",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_consensus.py",
+      "category": "consensus.py",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_constrained_deform.py",
+      "category": "constrained",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_coordinate_contract.py",
+      "category": "coordinate",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_cp1_observation01.py",
+      "category": "cp1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_cp1_observation07.py",
+      "category": "cp1",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_cp2_articulado07.py",
+      "category": "cp2",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_cp2_posefit07_baseline.py",
+      "category": "cp2",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_dense_contour_landmarks.py",
+      "category": "dense",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_REFERENCIA",
+      "when": "después de máscara;antes de consenso"
+    },
+    {
+      "name": "trazo_dense_interior_landmarks.py",
+      "category": "dense",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_REFERENCIA",
+      "when": "después de máscara;antes de consenso"
+    },
+    {
+      "name": "trazo_diagnose_t2_v1.py",
+      "category": "diagnose",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_estimator_c_fresh_e01.py",
+      "category": "estimator",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_fit.py",
+      "category": "fit.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_geometry_fit.py",
+      "category": "geometry",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_intake.py",
+      "category": "intake.py",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_inventory_video_candidates_f1.py",
+      "category": "inventory",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_inverse_wireframe_check.py",
+      "category": "inverse",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_laboratorio_acciones.py",
+      "category": "laboratorio",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_landmark_consensus_refine.py",
+      "category": "landmark",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_landmark_quality_filter.py",
+      "category": "landmark",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_landmark_stress_tests.py",
+      "category": "landmark",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_landmark_visibility_eval.py",
+      "category": "landmark",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_local_sweep.py",
+      "category": "local",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_local_sweep_selftest_worker.py",
+      "category": "local",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_look.py",
+      "category": "look.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_look_preview.py",
+      "category": "look",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_marks2d.py",
+      "category": "marks2d.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_marks_v2.py",
+      "category": "marks",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_measurement_audit.py",
+      "category": "measurement",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_measurement_audit_postfix.py",
+      "category": "measurement",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_morph_leg_sensitivity.py",
+      "category": "morph",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_morph_leg_silhouette_sensitivity.py",
+      "category": "morph",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_multihmr_anny_probe.py",
+      "category": "multihmr",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_multihmr_landmarks_compare.py",
+      "category": "multihmr",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_multihmr_pose_silhouette.py",
+      "category": "multihmr",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_multihmr_raphael_orig_probe.py",
+      "category": "multihmr",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_multiview_calibrate.py",
+      "category": "multiview",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_notificacion.py",
+      "category": "notificacion.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_objective_v2.py",
+      "category": "objective",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_perchance.py",
+      "category": "perchance.py",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_pose.py",
+      "category": "pose.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_pose_articulated.py",
+      "category": "pose",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_pose_gait_metrics.py",
+      "category": "pose",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_POSE",
+      "when": "tras CP1/pose;normalización/métricas"
+    },
+    {
+      "name": "trazo_pose_mask_carve.py",
+      "category": "pose",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_POSE",
+      "when": "tras CP1/pose;normalización/métricas"
+    },
+    {
+      "name": "trazo_pose_normalize.py",
+      "category": "pose",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_pose_preview.py",
+      "category": "pose",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_POSE",
+      "when": "tras CP1/pose;normalización/métricas"
+    },
+    {
+      "name": "trazo_pose_sideback_normalize.py",
+      "category": "pose",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_POSE",
+      "when": "tras CP1/pose;normalización/métricas"
+    },
+    {
+      "name": "trazo_preserve_db_blocks.py",
+      "category": "preserve",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_proportion_benchmark_validate.py",
+      "category": "proportion",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_proportion_compare.py",
+      "category": "proportion",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_proportion_estimate.py",
+      "category": "proportion",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_proportion_grade_estimate.py",
+      "category": "proportion",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_proportion_grade_fresh_e01.py",
+      "category": "proportion",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_r6_choices.py",
+      "category": "r6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_EVALUACION_FORMA",
+      "when": "tras cambio de forma;cuando el evaluador corresponda al candidato"
+    },
+    {
+      "name": "trazo_r6_cleft.py",
+      "category": "r6",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_r6_homogeneous.py",
+      "category": "r6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_EVALUACION_FORMA",
+      "when": "tras cambio de forma;cuando el evaluador corresponda al candidato"
+    },
+    {
+      "name": "trazo_r6_samples.py",
+      "category": "r6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_raphael_extension2_register.py",
+      "category": "raphael",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_raphael_extension_register.py",
+      "category": "raphael",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_recetas_rescate.py",
+      "category": "recetas",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_reference_db.py",
+      "category": "reference",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_regularized_dense_v02.py",
+      "category": "regularized",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_regularized_pilot.py",
+      "category": "regularized",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_reticle_inverse_estimator.py",
+      "category": "reticle",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_review.py",
+      "category": "review.py",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_rgb_dense_silhouette_r2a.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_fusion.py",
+      "category": "rgb",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_rgb_informe_local.py",
+      "category": "rgb",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_rgb_integration.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_landmark_descriptors_r0b.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_landmark_impute_r1e.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_observer_onnx.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_observer_onnx_r0c.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_part_proportions.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_part_stability.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_bias_r1c_b2.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_camera_r1.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_camera_r1b.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_graph_r1e_b3.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_impute_r1e_b.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_impute_r1e_b2.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_pose_kinematics_r1c_b1.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_silhouette_batch_r2b.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_silhouette_signature_r1d.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_rgb_solver_align.py",
+      "category": "rgb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_OBSERVAR_REFERENCIA",
+      "when": "tras elegir referencia/video;etapas canónicas seleccionadas"
+    },
+    {
+      "name": "trazo_sapiens2_nude_refs.py",
+      "category": "sapiens2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_sapiens2_pointmap_probe.py",
+      "category": "sapiens2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_sapiens2_probe_summary.py",
+      "category": "sapiens2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "AUTO_MEDICION",
+      "when": "tras referencia/máscara y antes de informe"
+    },
+    {
+      "name": "trazo_sculpt_session.py",
+      "category": "sculpt",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "EXPERIMENTO_NO_AUTO",
+      "when": "sólo laboratorio manual; no promover"
+    },
+    {
+      "name": "trazo_showcase_app_metrics.py",
+      "category": "showcase",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_simetria.py",
+      "category": "simetria.py",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_spec_preview.py",
+      "category": "spec",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_state_audit.py",
+      "category": "state",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "MANTENIMIENTO_NO_PRODUCTO",
+      "when": "no encadenar en uso normal"
+    },
+    {
+      "name": "trazo_t3_reference_alignment.py",
+      "category": "t3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_triangle_overlay.py",
+      "category": "triangle",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_ui_status.py",
+      "category": "ui",
+      "status": "CONECTADA_DIRECTA_APP",
+      "placement": "YA_CONECTADA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_uncertainty_d.py",
+      "category": "uncertainty",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_uncertainty_d_fresh_e01.py",
+      "category": "uncertainty",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_upscaled_raphael_eval.py",
+      "category": "upscaled",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_video_motion_audit.py",
+      "category": "video",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_voxel_mesh_build.py",
+      "category": "voxel",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_wardrobe.py",
+      "category": "wardrobe.py",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_wardrobe_integrator.py",
+      "category": "wardrobe",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    },
+    {
+      "name": "trazo_wireframe.py",
+      "category": "wireframe.py",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_wireframe_dense.py",
+      "category": "wireframe",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "trazo_wireframe_mesh.py",
+      "category": "wireframe",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "placement": "YA_ENCADENADA_INDIRECTA",
+      "when": "app"
+    },
+    {
+      "name": "u_curve_correction.py",
+      "category": "u",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "placement": "REVISAR_MANUAL",
+      "when": "clasificar antes de conectar"
+    }
+  ],
+  "limits": [
+    "Clasificación por prefijo/nombre y auditoría de llamadas;no prueba de ejecución de cada script.",
+    "No se deben crear botones para mantenimiento ni experimentos fallidos."
+  ]
+}

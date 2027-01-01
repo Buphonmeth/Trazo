@@ -1,0 +1,14 @@
+{
+  "schema": "trazo.local_sweep.config/1",
+  "id": "selftest_quadratic",
+  "description": "Autoprueba del lanzador local: cuadrática sintética determinista, sin modelos ni anatomía. Incluye un trial que falla deliberadamente.",
+  "command": ["{python}", "tools/trazo_local_sweep_selftest_worker.py", "--x", "{x}", "--y", "{y}", "--seed", "{seed}", "--metrics", "{metrics_path}"],
+  "parameters": {"x": [0, 2, 4], "y": [1, 2], "seed": [7]},
+  "working_dir": ".",
+  "timeout_s": 10,
+  "budget_s": 60,
+  "max_trials": 6,
+  "ranking": {"metric": "val_score", "direction": "lower"},
+  "acceptance": {"metric": "test_score", "op": "<=", "threshold": 0.01},
+  "exploratory_only": false
+}

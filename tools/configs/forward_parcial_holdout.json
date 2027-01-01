@@ -1,0 +1,39 @@
+{
+  "schema": "trazo.forward_T3.parcial_holdout_config/1",
+  "description": "Estados combinados retenidos para validar la jacobiana parcial de muslos y pierna inferior izquierda. No se usan para ajustar.",
+  "source": "assets/models/base_t3/trazo_base_t3_v01_rigged.blend",
+  "source_sha256": "d2d1d05d889a1971471f36ca960153667eac9ba433de0a52db720959e971f3e6",
+  "render": {"samples": 8, "width": 900, "height": 1200},
+  "states": [
+    {
+      "id": "hold_000",
+      "purpose": "muslo incr + cadera ancha, ambos positivos",
+      "dosis": {"measure-thigh-circ-incr": 0.65, "hip-scale-horiz-incr": 0.35}
+    },
+    {
+      "id": "hold_001",
+      "purpose": "muslo decr + cadera ancha",
+      "dosis": {"measure-thigh-circ-decr": 0.60, "hip-scale-horiz-incr": 0.50}
+    },
+    {
+      "id": "hold_002",
+      "purpose": "pantorrilla incr + cadera ancha",
+      "dosis": {"measure-calf-circ-incr": 0.65, "hip-scale-horiz-incr": 0.40}
+    },
+    {
+      "id": "hold_003",
+      "purpose": "pantorrilla decr + cadera ancha",
+      "dosis": {"measure-calf-circ-decr": 0.60, "hip-scale-horiz-incr": 0.50}
+    },
+    {
+      "id": "hold_004",
+      "purpose": "muslo incr + pantorrilla incr + cadera ancha",
+      "dosis": {"measure-thigh-circ-incr": 0.55, "measure-calf-circ-incr": 0.60, "hip-scale-horiz-incr": 0.30}
+    },
+    {
+      "id": "hold_005",
+      "purpose": "muslo incr y decr simultáneos + pantorrilla decr + cadera ancha",
+      "dosis": {"measure-thigh-circ-incr": 0.55, "measure-thigh-circ-decr": 0.45, "measure-calf-circ-decr": 0.40, "hip-scale-horiz-incr": 0.25}
+    }
+  ]
+}

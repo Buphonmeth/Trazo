@@ -1,0 +1,2475 @@
+{
+  "schema": "trazo.auditoria_conexiones/1",
+  "created_at_utc": "2026-12-24T07:19:46+00:00",
+  "scope": "Herramientas Python en tools/*.py y ejecutables en dist;el estado de conexión directa exige llamada C observada,no aparición en textos o documentación.",
+  "summary": {
+    "python_tools": 252,
+    "python_direct": 15,
+    "python_indirect": 24,
+    "python_cli_only": 213,
+    "native_executables": 5
+  },
+  "native_executables": [
+    {
+      "name": "AvatarTrainingSuite.exe",
+      "path": "dist/AvatarTrainingSuite.exe",
+      "status": "HOST_APP_NATIVA",
+      "evidence": "interfaz Win32 activa",
+      "bytes": 734730,
+      "sha256": "c04807d283154037fa5e655198cf8fb2a7d0fdd36deb79a4cbb1a5d3bafc21dc"
+    },
+    {
+      "name": "TrazoMeasure.exe",
+      "path": "dist/measure/TrazoMeasure.exe",
+      "status": "CONECTADA_INDIRECTA_NATIVA",
+      "evidence": "platform_win32.c plat_compare_views lo invoca;plat_measure_native existe sin llamada directa localizada",
+      "bytes": 96695,
+      "sha256": "2312522ad69f3e4e330d6c129c8428e697060469af608ac06112b999013a1700"
+    },
+    {
+      "name": "TrazoCompare.exe",
+      "path": "dist/compare/TrazoCompare.exe",
+      "status": "CONECTADA_DIRECTA_NATIVA",
+      "evidence": "menú M_2D_COMPARE → plat_compare_views() → compare/TrazoCompare.exe",
+      "bytes": 97993,
+      "sha256": "5a93f085fb23a65cfef868f1eb5869464a2076d75dc9a3505c94a27b02f9c73d"
+    },
+    {
+      "name": "TrazoSolver.exe",
+      "path": "dist/TrazoSolver.exe",
+      "status": "EXE_NO_INVOCADO_POR_APP_ACTUAL",
+      "evidence": "no hay llamada en C a TrazoSolver.exe;el botón Solver restringido llama al solver Python trazo_constrained_deform.py",
+      "bytes": 710817,
+      "sha256": "13105d858f4a696e7c666542a0cae1653ad455af2340345f87766ea3959cd2b2"
+    },
+    {
+      "name": "avatar_render.exe",
+      "path": "dist/avatar_render.exe",
+      "status": "NO_CONECTADA",
+      "evidence": "sin referencia en app/src/main/c",
+      "bytes": 269852,
+      "sha256": "61785bb4fcd6e0f73f0f3329573010eb734668a19c03b7679e951eba093d206a"
+    }
+  ],
+  "direct_script_bindings": {
+    "comfy_bridge.py": "Menú 2D/IA · plat_start_tool",
+    "makehuman_bridge.py": "Menú 3D · plat_start_tool",
+    "onnx_engine.py": "Menú 2D/IA · plat_start_tool",
+    "app_selfcheck_bridge.py": "Módulos Prueba 3D · botón autoverificación",
+    "app_volume_bridge.py": "Módulos Prueba 3D · botón volúmenes",
+    "blender_mpfb_morph.py": "platform_win32 · puente MPFB",
+    "refs_privadas.py": "platform_win32 · referencias privadas",
+    "trazo_app_worker.py": "SC_CHAR3D · worker de acciones",
+    "trazo_constrained_deform.py": "Módulos · botón Solver restringido (Python)",
+    "trazo_intake.py": "platform_win32 · referencias locales",
+    "trazo_laboratorio_acciones.py": "Módulos Laboratorio/Tamaño · despachador de acciones",
+    "trazo_perchance.py": "Módulos Perchance · mod_tool",
+    "trazo_reference_db.py": "platform_win32 · botón base referencias",
+    "trazo_rgb_informe_local.py": "Módulos T3-RGB · Regenerar informe local",
+    "trazo_ui_status.py": "Módulos · mod_refresh"
+  },
+  "python_tools": [
+    {
+      "name": "app_selfcheck_bridge.py",
+      "category": "app",
+      "bytes": 920,
+      "sha256": "c4a38158c75aca38ea1a7f17e50dbb93df5e2c4375ecbfe316d6398cbbce02b5",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos Prueba 3D · botón autoverificación",
+      "references_tools": [
+        "app_wireframe_selfcheck.py"
+      ]
+    },
+    {
+      "name": "app_volume_bridge.py",
+      "category": "app",
+      "bytes": 879,
+      "sha256": "ea421631fa5205faddd36cd6e6c6432051283e44b9913da313068cda4cb2d2e8",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos Prueba 3D · botón volúmenes",
+      "references_tools": [
+        "blender_voxel_region_volumes.py"
+      ]
+    },
+    {
+      "name": "app_wireframe_selfcheck.py",
+      "category": "app",
+      "bytes": 2410,
+      "sha256": "f43e40449e60fd33df402c82ae1f0c72abc8a0aeeeda01e24a6196f76bd42169",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "audit_reference_measurements.py",
+      "category": "audit",
+      "bytes": 20681,
+      "sha256": "6196e0001db20cb80782398aab4d8e73cfd5fdc7543e11c599ca9ef4be5a7661",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "auto_measure_pose_set.py",
+      "category": "auto",
+      "bytes": 3943,
+      "sha256": "6f67be9463543cd15aaf0d6b3dc34f7d8974f30d56eb7e99463da0572a8051fd",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "auto_measure_references.py",
+      "category": "auto",
+      "bytes": 6146,
+      "sha256": "9c1c55664208882e543c6ec710d1f7371d2e4eb33891e43f2538269cdea7093c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_additive_breast_volume.py",
+      "category": "blender",
+      "bytes": 3162,
+      "sha256": "33a0ada902eeefe5bb38e8db2768a903f3bb440fe948cce4eb2a8122afcd1b01",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_additive_volume_voxel.py",
+      "category": "blender",
+      "bytes": 3119,
+      "sha256": "0a3b32457eaea0fafdeedd04dca56197c6e25c4566c286ec44f89bd542e4af05",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_anatomy.py",
+      "category": "blender",
+      "bytes": 7782,
+      "sha256": "e48c2cd4a1be1be5d80b9563c522341ef42118cda6d6e0dec8c0f40bf5095f52",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_bake_eval_and_dose.py",
+      "category": "blender",
+      "bytes": 3168,
+      "sha256": "328a6db115c23c73ad6b29757092560e9b946ebb3deea94193016fda532db316",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_bake_pixel_details.py",
+      "category": "blender",
+      "bytes": 4784,
+      "sha256": "b3f07280ba9678c857304e5ea6bc01ff8abfd443062f027c0705ae8cdb737f02",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_blend_sculpt_delta_dose.py",
+      "category": "blender",
+      "bytes": 3270,
+      "sha256": "b967888af623e6d0c438e0217e005a6a1d0c5dc1ca271bc6213bd39f0737b824",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_breast_cloth_bake.py",
+      "category": "blender",
+      "bytes": 4526,
+      "sha256": "f5a84a927c4b3c20eafc346fa4059ad7318dd3938afa932bcaca8b8c2d5a60d9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_clean_voxel_mesh.py",
+      "category": "blender",
+      "bytes": 3862,
+      "sha256": "65d0a13daa870f2bc89b81a5f1b02a61fde051c1e2e593f7c40a08d5aea434d5",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_cleft_profile_metrics.py",
+      "category": "blender",
+      "bytes": 4501,
+      "sha256": "efb7b662fca54ec418bcb670ead28bece9b89a96999c2711dec3ca1056181410",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_collision_relax.py",
+      "category": "blender",
+      "bytes": 3623,
+      "sha256": "c94e03f9646937d4a48ec96bd874df07ae660c6390e87a1c2d51a79fc1e8c0e1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_contact_normal_relax.py",
+      "category": "blender",
+      "bytes": 3272,
+      "sha256": "f207353a29f330756843a192ec093ae421a51ea2ba472928f5732c99493b7bf2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_cp2_pose07.py",
+      "category": "blender",
+      "bytes": 5805,
+      "sha256": "750d76875604617490b6956d820611c37bde177fa86c3630337cc01a52bb78cc",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_crease_groove_field.py",
+      "category": "blender",
+      "bytes": 3373,
+      "sha256": "25644ca0b39f67d0c593d7eeb840282eb98349c1c9e6749e9286952268314c5e",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_geometry_fit.py",
+      "category": "blender",
+      "bytes": 5690,
+      "sha256": "d0fbd89e86497b8947959c8d9bd4e3e80514e53d4273376ca09af735ec665d35",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_local_smooth_crease.py",
+      "category": "blender",
+      "bytes": 2867,
+      "sha256": "8da42b140eb995c0c07ceaf20166c3383a40c2359d5848c79497c0b9c2897540",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mesh_anthropometry.py",
+      "category": "blender",
+      "bytes": 5224,
+      "sha256": "11a4ba72969d7a53caf1daf307a4e12a4901539c9cb10fd2abca58bab98071a2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_anime.py",
+      "category": "blender",
+      "bytes": 17687,
+      "sha256": "98f9b29fb0529595fe9726bb153c9b749474f688f2ce5c95cec76ccb06311137",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_variants.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_anime_assets.py",
+      "category": "blender",
+      "bytes": 20809,
+      "sha256": "f12d049a00bb2bca23195ef4062c663a4263aa2f9de78f70b5aba5e74ce862f4",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_anime_toon.py",
+      "category": "blender",
+      "bytes": 10891,
+      "sha256": "5650123c4fffeec821c706faa07b47414b548e0dd9ae6f12de9b1386deb6ce1f",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_variants.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_assets_test.py",
+      "category": "blender",
+      "bytes": 4449,
+      "sha256": "a7b0bbf5456e54342bc73fa1e055b5921db16c32d032710bf20838ec1c1ac910",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_base_body.py",
+      "category": "blender",
+      "bytes": 11446,
+      "sha256": "de196cb59bd49e59619adda39cca0da36748548f757208fca00d1a7e4d4e90f3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_med20261221.py",
+      "category": "blender",
+      "bytes": 11447,
+      "sha256": "ad678aea5b6f8d3668a5d5be4a85be76a2f24f39ff75920aa3c6d724c1535de5",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_base_body.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5.py",
+      "category": "blender",
+      "bytes": 11448,
+      "sha256": "c204d90a024b96a32e44b5d72df258b1371f56fd213a275b1a07e840a1eedc21",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_base_body.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5_v2.py",
+      "category": "blender",
+      "bytes": 11458,
+      "sha256": "4c00f5238ea2570dea213b6a2728f290f99bb1490c12dba6dc46a2b290524927",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_base_body.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5_v3.py",
+      "category": "blender",
+      "bytes": 11457,
+      "sha256": "481e95d77c5c21f8e1564c26ed03272cdabcdcb52a14f46264aa0848f2e9bb75",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_base_body.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_base_body_candidate_R5_v4.py",
+      "category": "blender",
+      "bytes": 11457,
+      "sha256": "aad1ec3103f310d180ae32b97bc5f6dc83787edebbe1200444a1f406c22f1bbc",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_mpfb_base_body.py"
+      ]
+    },
+    {
+      "name": "blender_mpfb_fashion.py",
+      "category": "blender",
+      "bytes": 6068,
+      "sha256": "1df43c329423b1accd46eb8d8e6352ea6faad734a62f8408030fadd5449271f5",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_human.py",
+      "category": "blender",
+      "bytes": 5655,
+      "sha256": "a20d120374bb140bc7f08b4bf1435b536ff84563a2b32186418d364c515412ee",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_morph.py",
+      "category": "blender",
+      "bytes": 9164,
+      "sha256": "88c245f3d472e3c54f4acfcef1e39c4cf9698051dfc73f7b27a7aadb121bbdcd",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "platform_win32 · puente MPFB",
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_pose.py",
+      "category": "blender",
+      "bytes": 6406,
+      "sha256": "bad3c22a065b42a04d736f0f4a1661075ee22e4fa229b82398f7916e80ecd97d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_mpfb_variants.py",
+      "category": "blender",
+      "bytes": 6010,
+      "sha256": "5e0a08d2747ea0694e4e7b1bf96f4d899dba443ec280e0b32b1bd1b1c06d7438",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_multiview_samples.py",
+      "category": "blender",
+      "bytes": 2802,
+      "sha256": "eff6007d61aac98c878de687d740e121e27215a9202621778806514bdb5878e8",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_personaje_import.py",
+      "category": "blender",
+      "bytes": 4106,
+      "sha256": "ebb6d9d60bc6464755156cb9e286b9959e2a0163f191a9083fc52b0cfb0f6d41",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_pixel_projection.py",
+      "category": "blender",
+      "bytes": 2229,
+      "sha256": "d9c5b4040d65d9b5182ea76e2317a3e43e3addba9f283d9dc296bf431d479953",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_pose_match_ref04.py",
+      "category": "blender",
+      "bytes": 2173,
+      "sha256": "9cd2dfc2d9106b1f0077d7f46d128f2bc1d945d4fba9939e6f2bb09b9e659dfd",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_proportion_benchmark.py",
+      "category": "blender",
+      "bytes": 18581,
+      "sha256": "eb0fa8743d47894e1623b20ddf2650f881b1e3fbdc0a73e29bb74167c6ed0628",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_proportion_fresh_e01.py",
+      "category": "blender",
+      "bytes": 4468,
+      "sha256": "b37208f579f276231eeecf9017ce7a77f4bf11f9361ecc7601708bdc2d7938de",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_proportion_benchmark.py"
+      ]
+    },
+    {
+      "name": "blender_proportion_morph_basis.py",
+      "category": "blender",
+      "bytes": 8781,
+      "sha256": "2f39066110d4cc3d3a8a2d7a6c9cdd4f5bcc9c1722c24d22bd93d7879fc7eb39",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_proportion_validate_estimate.py",
+      "category": "blender",
+      "bytes": 8458,
+      "sha256": "ac46a8efd4da5bad9b8ef53acdcc2856b7f56efa06eb3b05a9a7c5e591dbf6f1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_proportion_grade_estimate.py"
+      ]
+    },
+    {
+      "name": "blender_proportion_validate_fresh_e01.py",
+      "category": "blender",
+      "bytes": 8704,
+      "sha256": "a244c60658e1a57cc9d016129a85e12af35e8a5637afe1a2967410d35b179fbd",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_proportion_validate_estimate.py",
+        "trazo_proportion_grade_estimate.py"
+      ]
+    },
+    {
+      "name": "blender_refine_mesh_ref04.py",
+      "category": "blender",
+      "bytes": 2364,
+      "sha256": "b9dc04c347bce608c425e7e13415cf09b44ce1ac7b50b180903f814b629ede05",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_render_mesh_preview.py",
+      "category": "blender",
+      "bytes": 2475,
+      "sha256": "7462a8d47b8951db37fb0c0ebeab868f1c9e22285a5567ace809e14e0653015a",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_s01_checkpoint_measure.py",
+      "category": "blender",
+      "bytes": 5955,
+      "sha256": "3ad836269cb3efa39d61988459701f63e75327a3f856c9adf966fc2d79776d39",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_sdf_dilate_existing.py",
+      "category": "blender",
+      "bytes": 3675,
+      "sha256": "d6b9011bf8c1b640129fb86209763ce1fb229dca50d00b28b570ba9db92589a4",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_breast_normal_inflate.py",
+      "category": "blender",
+      "bytes": 9479,
+      "sha256": "9640b5352b7ae70df0af1dbbfc9c800067072c90de50f6d10461ad770c9af274",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_t3_breast_origin_control.py"
+      ]
+    },
+    {
+      "name": "blender_t3_breast_origin_control.py",
+      "category": "blender",
+      "bytes": 8152,
+      "sha256": "992d04bce2b0a4724753ce61ddfe421d85e716640d1125681634346f6d7aa216",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_breast_origin_control_v02.py",
+      "category": "blender",
+      "bytes": 8233,
+      "sha256": "23a4750fd90245d1e636505fd157f68d0cb0ba1f6fda46fb7cb0967ca1c9c0f2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_t3_breast_origin_control.py"
+      ]
+    },
+    {
+      "name": "blender_t3_breast_origin_control_v03.py",
+      "category": "blender",
+      "bytes": 8233,
+      "sha256": "4e77616039dc9e108a01c5058c040e8ef0612ec26140780c6e9c0a19ca91a293",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_t3_breast_origin_control.py"
+      ]
+    },
+    {
+      "name": "blender_t3_breast_sculpt_fusion.py",
+      "category": "blender",
+      "bytes": 9702,
+      "sha256": "a02b90c033179797a5a9dcdc18387fb17cff87c1681ec173096d85d0520b9339",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_breast_volume_control.py",
+      "category": "blender",
+      "bytes": 8819,
+      "sha256": "ffca2fa46f0fcda18835cb1a28ac41c23ffb1cfaecaac6ffc7c888f891784689",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_t3_breast_origin_control.py"
+      ]
+    },
+    {
+      "name": "blender_t3_breast_volume_preview.py",
+      "category": "blender",
+      "bytes": 2076,
+      "sha256": "0f11a1505303e8b0a2b40f2c88dabf87c9c9d4ee9fa3c651b1fc37e55353cbf9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_candidate_v01.py",
+      "category": "blender",
+      "bytes": 9891,
+      "sha256": "5bad0ffa7e53b9d20e7b9d1e2a56d60ac67034b8bb420bb285dfdfc5e3b59051",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_candidate_v03_legs.py",
+      "category": "blender",
+      "bytes": 8937,
+      "sha256": "9b82c1766903f0a32759da8be7e02d4db8c694b6f45316e35ed25612a28f234f",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_editor_apply.py",
+      "category": "blender",
+      "bytes": 14698,
+      "sha256": "4568c97da097173cfb9f131b3783fc54bf20165ef4c943a52bcab5d3c95889cd",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_morph_tests.py",
+      "category": "blender",
+      "bytes": 13525,
+      "sha256": "39f2c2e4bf2ee00fb00955161ee490b3c2542255c1a3d0f008044d3f0f7ce628",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_new_breast_volume.py",
+      "category": "blender",
+      "bytes": 8278,
+      "sha256": "9006db1f8ac743f2078e374c906590af2b3a2dbed082decf2eb3e3e02467b346",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_r6_samples.py",
+      "category": "blender",
+      "bytes": 5568,
+      "sha256": "2335f9294612f4e32bb9d39d98bf95e40b791066b1e064c82df7e30e5cb366be",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_rgb_posebank_r1e_b.py",
+      "category": "blender",
+      "bytes": 4288,
+      "sha256": "4e8c813611489323efbd2516d57ce5b8e0be1711e8d35ac1a4fec5245813dc2c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_rgb_rig_ref_r1c.py",
+      "category": "blender",
+      "bytes": 5565,
+      "sha256": "293a7e0cd621ac6a8e6b458145d34196108e0881b5f25e8f538a098c58ef0665",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_s0_known_legs.py",
+      "category": "blender",
+      "bytes": 12978,
+      "sha256": "661845e153188e22e8cfa969224089d6f23a56f1e9401c39f7c281246906b779",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_sculpt_session_init.py",
+      "category": "blender",
+      "bytes": 6641,
+      "sha256": "6c4fce4b42364ebda4ccd7916f5619137612673e6ddb2c6a65f0916a8262f074",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_showcase_v02.py",
+      "category": "blender",
+      "bytes": 11053,
+      "sha256": "41700351a1c73b2c71278ef0f40fd790bdaf1e69b6c46fbdcddf7cc5cd9aaa54",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_triangle_annotations.py",
+      "category": "blender",
+      "bytes": 9003,
+      "sha256": "fae4ed64422a87bea29cb6aeb196794dcd427c5fa1dae414db3a2ebb9ab942e1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_t3_v03_experiments.py",
+      "category": "blender",
+      "bytes": 10622,
+      "sha256": "b1e14e25e470317611b5d91503d3293d5fbae9cae86ca67e22cdba2c90564ff6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_transfer_delta_to_shapekey.py",
+      "category": "blender",
+      "bytes": 4041,
+      "sha256": "6cebed3bbe2ca3155484c78841391fb48531bde4661876dc869deb6dc257e09a",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_transfer_sdf_delta_local.py",
+      "category": "blender",
+      "bytes": 6067,
+      "sha256": "cd9f8bbedb20ed304b7492b6fb59eedcdf72131d9dc32227b23d7be5d40c5ca7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_voxel_region_volumes.py",
+      "category": "blender",
+      "bytes": 2803,
+      "sha256": "c725bfd2d2a1214a1aa09d47a51559cec9345e5194ae442a3efeaa5ce3913d25",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "blender_vrm_render.py",
+      "category": "blender",
+      "bytes": 26313,
+      "sha256": "6b64d8a073a51bdea512f15a28ea5d66858a7193c10d2c2a7f1d6f7836892cbd",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "breast_cloth_probe.py",
+      "category": "breast",
+      "bytes": 3242,
+      "sha256": "06d60bb20449c4a3d44a32e164d51736150f65d0d30b1d00f921b55409fe31bb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "build_ref04_relief.py",
+      "category": "build",
+      "bytes": 3858,
+      "sha256": "1ed931092aa2215b51642de475eeb0ddd27bd04377053b0a1039120d624e8991",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "build_ref04_relief_v2.py",
+      "category": "build",
+      "bytes": 4172,
+      "sha256": "612d306bf846f623893f48e74b96be85326721aff3da53a9de701e3767cb7213",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "build_ref04_relief_v3.py",
+      "category": "build",
+      "bytes": 4176,
+      "sha256": "8ba608023fec1d972e05a78e2b5e0262ed25ad5eb9f98785351515264a7a08f7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "build_video_loft.py",
+      "category": "build",
+      "bytes": 4152,
+      "sha256": "203ccf2bbe36ffab9fab316b65c9dd4707d42741acf68127038ef7bf9a4f16c0",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "build_video_loft_v2.py",
+      "category": "build",
+      "bytes": 4741,
+      "sha256": "a90d9452334de4f47286ee8ccaa3e3657f1f20b3247bb20f16f87a8b21201bdb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "build_win.py",
+      "category": "build",
+      "bytes": 11458,
+      "sha256": "cb63e9fc8b2321695a115835c05d9ad2cb4f0137b41043620951756d56d7e9e7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "calibrate_synthetic_phantom.py",
+      "category": "calibrate",
+      "bytes": 12609,
+      "sha256": "ff28193984cb562b38d349da511abfb06fc8d59626d4ec1e22b1c5cb0e623804",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "render_calibration_phantom.py"
+      ]
+    },
+    {
+      "name": "check_scope.py",
+      "category": "check",
+      "bytes": 6483,
+      "sha256": "5bb07e957628f97ec6badc8cd942c322b77cb9eeb27e7412abb347f8c4cb4e59",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "clean_video_hull_frame0.py",
+      "category": "clean",
+      "bytes": 2666,
+      "sha256": "dd45cf2fba84f9191431258541012880b2caa3d95c2147a0b6e46127a1f7febb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "comfy_bridge.py",
+      "category": "comfy",
+      "bytes": 7619,
+      "sha256": "f0b83dd4bec7fd9e60c11520f58372298b22c451595cac6c1a3e3dee8395d495",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Menú 2D/IA · plat_start_tool",
+      "references_tools": []
+    },
+    {
+      "name": "estetica_lote.py",
+      "category": "estetica",
+      "bytes": 25904,
+      "sha256": "d89ad4de00a7aa233658ec70205262f95f009fd3ba96d220ade1c588d4872457",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "export_test_hull.py",
+      "category": "export",
+      "bytes": 6798,
+      "sha256": "42f54066101e20c496db84db6f2d2af462392474f7eb7a1d9d4fab804dc8115d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "fix_t3_accessories.py",
+      "category": "fix",
+      "bytes": 3359,
+      "sha256": "fc4626ed31295260a23d611d1811834eaa4df5a7b0912044b9aa99562809b18c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "gen_reference_demo.py",
+      "category": "gen",
+      "bytes": 5113,
+      "sha256": "4d98d9450e56afacaea2f2a62062811e32a546b098cb3b2395628b4163856d82",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "makehuman_bridge.py",
+      "category": "makehuman",
+      "bytes": 7157,
+      "sha256": "0dace1774d299d9a86c1873700a6ca03a075fd4e78ccf9ff8ed0995c394eda52",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Menú 3D · plat_start_tool",
+      "references_tools": []
+    },
+    {
+      "name": "measure_raphael_reference_video.py",
+      "category": "measure",
+      "bytes": 9041,
+      "sha256": "bd3418d3c085801cbe9cc225e57496c034f235bcee8f455dd8d722715b7b4095",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "measure_references.py",
+      "category": "measure",
+      "bytes": 7519,
+      "sha256": "164a83e5485ae932dbdb4071d6bd5b4bb7ccf18f4c45fae39c9011649adf57e8",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "measure_reticula_reference.py",
+      "category": "measure",
+      "bytes": 5125,
+      "sha256": "cb5b1c98f11ec575813163931ee02e318e46de5cff1b5272981baf2e47235ae9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "measure_rig_reference_video.py",
+      "category": "measure",
+      "bytes": 3977,
+      "sha256": "0d5c24fabbd9669dc3ced8a2080eabbfcb35c381fe0137aec04bd564f19eabfd",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "onnx_engine.py",
+      "category": "onnx",
+      "bytes": 3540,
+      "sha256": "254ea4a0a7c5c484ff6171ab795061627af603e0f7a4bb7139b1b83eb2da672b",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Menú 2D/IA · plat_start_tool",
+      "references_tools": []
+    },
+    {
+      "name": "prompts_trazo.py",
+      "category": "prompts",
+      "bytes": 14065,
+      "sha256": "de98dfec150e9ecbccd6b212d812955d3cc625dc95fee98caa700c0af63151b8",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "prompts_ui.py",
+      "category": "prompts",
+      "bytes": 12819,
+      "sha256": "179405ce6dc5fc7b37635cf484c2a4b3f556e37663b3ee8625b5d3bedc455f60",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "refs_privadas.py",
+      "category": "refs",
+      "bytes": 59101,
+      "sha256": "5c9d347734d20aaa29c681d219fb259c07fdbfd144ccc0d6d26f8d1064e040ea",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "platform_win32 · referencias privadas",
+      "references_tools": []
+    },
+    {
+      "name": "remesh_video_hull_frame0.py",
+      "category": "remesh",
+      "bytes": 2052,
+      "sha256": "b3dda7872cf2459069073960693bc58ebd658b2b221f67da56657c257c0f41ce",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "remesh_video_hull_frame0_v2.py",
+      "category": "remesh",
+      "bytes": 2067,
+      "sha256": "7b134497744a818f3016e22d5897898b64e14a45c23f23597c7ef27419d472b4",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "render_calibration_phantom.py",
+      "category": "render",
+      "bytes": 3100,
+      "sha256": "5a5ae7b615e3404d412aa6b651a9445b715fda27c76ecf9cbeab686ff1f507e3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "render_proj_test.py",
+      "category": "render",
+      "bytes": 2122,
+      "sha256": "eb99303fccd732feefbcfac99d5b614de6702452d40d03f9258af965c7cdadbc",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "render_screens.py",
+      "category": "render",
+      "bytes": 3225,
+      "sha256": "4d36db260f5b94f3bd5170a2081f49585e0b88efcb95354f7fd6dcf207d29241",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "build_win.py"
+      ]
+    },
+    {
+      "name": "render_video_hull.py",
+      "category": "render",
+      "bytes": 2257,
+      "sha256": "1dfe8ef50e4ae85734535e3a4996c00e75fb4706f1b7e1622f19acd0855b9af7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "render_video_hull_frame0.py",
+      "category": "render",
+      "bytes": 2287,
+      "sha256": "39884a3cdcf0417d693cd030067a413684266f0744fce690601d62b126b5d5e7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "synthetic_dataset.py",
+      "category": "synthetic",
+      "bytes": 2524,
+      "sha256": "d3c6f5dd5bb75be028668e86e3cab537051ab374f548a7cf0caf4a24af8794e0",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "test_local_infra_t3rgb.py",
+      "category": "test",
+      "bytes": 4340,
+      "sha256": "67fb54b5bfa27475ec6121748168d2ac3013cb44c6dabd83acbba97816e61185",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_local_sweep.py",
+        "trazo_local_sweep_selftest_worker.py",
+        "trazo_rgb_informe_local.py"
+      ]
+    },
+    {
+      "name": "test_simetria_contralateral.py",
+      "category": "test",
+      "bytes": 2502,
+      "sha256": "778d0d5cbf3f386cfb8be1d95832e262d8ce524843072c9fbc640bc7df1d47ab",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "texture_remesh_v2_uvcover.py",
+      "category": "texture",
+      "bytes": 3644,
+      "sha256": "82716fc4a1682773cf99904ba1116bd16bd67e197660648b9d0ee842b7d81a64",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "texture_remesh_v2_uvfront.py",
+      "category": "texture",
+      "bytes": 3619,
+      "sha256": "4debd2eaea68e0ce80d1eb9561488912f739924277e2b36d2aca2180c0f908f6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "texture_remesh_v2_uvvideo.py",
+      "category": "texture",
+      "bytes": 3669,
+      "sha256": "aa79066b8dc49c5afc64957ac7807e7eb654be5da89e1db14830f6ae18ddad89",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "texture_video_hull_frame0.py",
+      "category": "texture",
+      "bytes": 3188,
+      "sha256": "c72f807cd650cecf09df7c2aab02677ddfb062a9fb0367a9619c85e6765519fa",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "texture_video_hull_frame0_multiview.py",
+      "category": "texture",
+      "bytes": 4235,
+      "sha256": "cf79ed6e0a9b5ec1a46d423c850c68fca9daf9f600006f67163066821353d647",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_add_semantic_landmarks_rtmw.py",
+      "category": "add",
+      "bytes": 15661,
+      "sha256": "68292e191c90fbf0f0d906e87bc71d121199891571e533e5bde6a8ae993e7428",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_anatomy_targets.py",
+      "category": "anatomy",
+      "bytes": 11637,
+      "sha256": "49b0d3ecc4df9efa14f26a555163330830e367ec97b14c0705d21c36df4d2316",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_anny_identifiability.py",
+      "category": "anny",
+      "bytes": 6763,
+      "sha256": "02247ac244c2927d601c7fb7b643ad8a365fcedc0cafea1a2976a3161193fc24",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_anny_identifiability_2views.py",
+      "category": "anny",
+      "bytes": 6573,
+      "sha256": "4380ce7f228762a53249518fbea9d6e75fbb2ce20e7449d333ffa9e6b77fe7cc",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_anny_probe.py",
+      "category": "anny",
+      "bytes": 6028,
+      "sha256": "016f7424b2684bd918eb52f580dfb27b9631a72b681656416308bf20b2699097",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_app_worker.py",
+      "category": "app",
+      "bytes": 5384,
+      "sha256": "4613de05a81de327b9dda9005bd3efa1c8b376e459366fc2e90613ce695024bf",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "SC_CHAR3D · worker de acciones",
+      "references_tools": [
+        "trazo_spec_preview.py"
+      ]
+    },
+    {
+      "name": "trazo_areola_palette.py",
+      "category": "areola",
+      "bytes": 9136,
+      "sha256": "ff14456293eb44b81bb28f44f37b67d716b61e1c8a7a39c64452adc1dd844fe1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_audit_estimator_c.py",
+      "category": "audit",
+      "bytes": 13820,
+      "sha256": "4091160f0d6378c476c3ff38a1f31ea433bb97c7c9968a4c774e44d8c3ec663e",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_reticle_inverse_estimator.py"
+      ]
+    },
+    {
+      "name": "trazo_audit_f0_real_video.py",
+      "category": "audit",
+      "bytes": 13593,
+      "sha256": "8aba99088c6b04fc807e2c284761e982ccc847d3400daf35e8629d7880df81c8",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_audit_fresh_e01.py",
+      "category": "audit",
+      "bytes": 14515,
+      "sha256": "8c887a2f69e4c143de9c05a7239d09f6863f384d7fcb97ee588611c1785a2155",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_estimator_c_fresh_e01.py",
+        "trazo_proportion_grade_fresh_e01.py",
+        "trazo_reticle_inverse_estimator.py",
+        "trazo_uncertainty_d_fresh_e01.py"
+      ]
+    },
+    {
+      "name": "trazo_audit_uncertainty_d.py",
+      "category": "audit",
+      "bytes": 8973,
+      "sha256": "03c0ceffdf46fd20a6359a38703298d9e6eb32240d74183dde6658aa18d3b722",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_uncertainty_d.py"
+      ]
+    },
+    {
+      "name": "trazo_base3d.py",
+      "category": "base3d.py",
+      "bytes": 8221,
+      "sha256": "e82c54a0005392f27f1eb73a495ee2fccb4e6307d9c5d8bfde99e5ae208b8250",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_body_integrator.py",
+      "category": "body",
+      "bytes": 9563,
+      "sha256": "3ea7a20259ab0339511f59fd32680955833eaf739a7665c473422274d2d2f297",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_body_part_thickness.py",
+      "category": "body",
+      "bytes": 8578,
+      "sha256": "073f130295a96b4cc8fdcda553249050a7f130785a636a83b59b8ce32e144b39",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_body_thickness_calibrated.py",
+      "category": "body",
+      "bytes": 8339,
+      "sha256": "60df6e869a2a1a822f5abe9bbe01c9722041c755980c2f77f6a8003ef49e9ff6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_normal_inflate_samples.py",
+      "category": "breast",
+      "bytes": 7650,
+      "sha256": "d430f18488b55367ae926e2620d286ed7f24e34c338621a0abc211500a80f46d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_origin_samples.py",
+      "category": "breast",
+      "bytes": 7568,
+      "sha256": "41842e6367b28de0e8b5c706b47d4025132ea2394ab39710f2293144128820c2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_origin_samples_v02.py",
+      "category": "breast",
+      "bytes": 7629,
+      "sha256": "19e7cf8cee30086fc1db9689cfd9dd18e16415bb5ee9a0e2919db93bd446a5de",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_origin_samples_v03.py",
+      "category": "breast",
+      "bytes": 7629,
+      "sha256": "eb90544fae71af81d37f710456ce272beb5e138461a88f52dd0a3850681ed621",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_sculpt_fusion_samples.py",
+      "category": "breast",
+      "bytes": 7720,
+      "sha256": "287c71876306ac7b36432af6360ad95762ea2d96c131947ca37825b233f343de",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_volume_control.py",
+      "category": "breast",
+      "bytes": 5743,
+      "sha256": "cc7dc1849c46d820d87629e0d9e3c00fc7d3caca1c938bfa8ba64d70e0d6261c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_t3_breast_volume_preview.py",
+        "trazo_r6_choices.py"
+      ]
+    },
+    {
+      "name": "trazo_breast_volume_new_samples.py",
+      "category": "breast",
+      "bytes": 7693,
+      "sha256": "0640653ae0cd6b7b2214a404b249109dfc21a1cedf5756c19a0fc2ed5d3e82c0",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_breast_volume_samples.py",
+      "category": "breast",
+      "bytes": 7626,
+      "sha256": "a120507938b9713b03f617a4789000ad65283f3a374c9ad8a6cf65cdd40c6092",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_build_fresh_e01.py",
+      "category": "build",
+      "bytes": 7812,
+      "sha256": "b3f9b11b6bfe29450211926f320842308c8630e1e8c897b55b4fabbe1efc6a82",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_build_fresh_reticle_e01.py",
+      "category": "build",
+      "bytes": 12029,
+      "sha256": "a5f0559bc3380e3230ffb9aa0cac715103e72e7da922c7f751f91b493b1bc9d5",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_build_observations_v2.py",
+      "category": "build",
+      "bytes": 21269,
+      "sha256": "be2ec3f7b66f1baf8b0e837003a9b890858e270cfbf81410ffaa956436343523",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_build_visible_reticle_v2.py",
+      "category": "build",
+      "bytes": 21340,
+      "sha256": "b092cbad03bc7768fd3313dfa45fb3ce077b1257885539ff687b94da56bc8a4e",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_candidate_app_metrics.py",
+      "category": "candidate",
+      "bytes": 5475,
+      "sha256": "6c0b4d1c7c2ad06b2efd0d5751c67f301655c23e832fc003216bc09759840f75",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_candidate_v03_app_metrics.py",
+      "category": "candidate",
+      "bytes": 5516,
+      "sha256": "6ff318de2479d90fe9fc16d905d8a6098fe58ba68bed31267aaa23d0ec02bd88",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_carve_normalized.py",
+      "category": "carve",
+      "bytes": 3106,
+      "sha256": "a274c4d1f6a9f158e659c70c7cacc7bdac108cd22e602c2ab6e7bb3304e4cbde",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_carve_sync_frames.py",
+      "category": "carve",
+      "bytes": 3811,
+      "sha256": "3642535edda1500a0229d5ed6a9795bfa08f345f222abd020cfcb8c54a6895e3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_character.py",
+      "category": "character.py",
+      "bytes": 9620,
+      "sha256": "d0ab90dec47bfc8bc52250e49d3aa1e9841a609a311e7299b79278d4a7f63b42",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_character_preview.py",
+      "category": "character",
+      "bytes": 3280,
+      "sha256": "ac49bbbc2a96479a08c7805c9b1cde187fef7cd8fc5715b63062f3b26ca25d19",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_consensus.py",
+      "category": "consensus.py",
+      "bytes": 17531,
+      "sha256": "646ef8b68a663dcca98c59ee218e6b21cc6211cf4af36c67cc3004303327b5c6",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_constrained_deform.py",
+      "category": "constrained",
+      "bytes": 6674,
+      "sha256": "6006694bf35f44586e6c9307d8060dd48a8c31ea8bfb9d4b134e743776f07b88",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos · botón Solver restringido (Python)",
+      "references_tools": []
+    },
+    {
+      "name": "trazo_coordinate_contract.py",
+      "category": "coordinate",
+      "bytes": 10401,
+      "sha256": "40153f0a5bd87d7b5ded76461bf08d07d2296e1f505d58a4f807a17dcc7a467c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_cp1_observation01.py",
+      "category": "cp1",
+      "bytes": 8428,
+      "sha256": "9e2790b19ebf17b3ea04d84ab6c1328b2178b256136b80906aa334dde4718a74",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_cp1_observation07.py",
+      "category": "cp1",
+      "bytes": 11121,
+      "sha256": "e576573e1b69e9ee5b58130305e56126b3e6d1c2266467cbb66b01bc2fd10313",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_cp2_articulado07.py",
+      "category": "cp2",
+      "bytes": 5082,
+      "sha256": "49cf7e9aa7581d73fa91963db3a534d4412fc20aac72d23af41af70200a891c7",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_cp2_pose07.py"
+      ]
+    },
+    {
+      "name": "trazo_cp2_posefit07_baseline.py",
+      "category": "cp2",
+      "bytes": 8440,
+      "sha256": "c5daad811f0b56410abdbc3655bb6bbcf8cfec5e7c50648167d01f820318f59f",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_dense_contour_landmarks.py",
+      "category": "dense",
+      "bytes": 10980,
+      "sha256": "d7e3b2ee7f097532dd350b2ddb81dfd69c87502f4507877f50f2f79e7843a0fa",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_dense_interior_landmarks.py",
+      "category": "dense",
+      "bytes": 10108,
+      "sha256": "bb1e46df4885ce8cad0a99c45c167ed0da7f5dbed5e9e0c70cd69dba258ff175",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_diagnose_t2_v1.py",
+      "category": "diagnose",
+      "bytes": 18080,
+      "sha256": "aa6ecafd0231bb6b4d4258f16afd547aa8d4e480405670bf2626d3b246dbb636",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_estimator_c_fresh_e01.py",
+      "category": "estimator",
+      "bytes": 8999,
+      "sha256": "5b95627b17acfa225d1da36e2cc32ce5e00dbbed727e56a3f2a06a493cf7b36d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_fit.py",
+      "category": "fit.py",
+      "bytes": 22443,
+      "sha256": "26eda0838aa910a4c0c6ca9c9f71c9b8d75093ca352d8845a10cab93ad05217f",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_geometry_fit.py",
+      "category": "geometry",
+      "bytes": 16260,
+      "sha256": "4d94d147dee25df93f867b56e51e1552465040d5bd545dbe6b4b04b2a19d8719",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_geometry_fit.py"
+      ]
+    },
+    {
+      "name": "trazo_intake.py",
+      "category": "intake.py",
+      "bytes": 20119,
+      "sha256": "d058c1b35f06e2551e25479ea92fb916e9b74e5bd23e0731ca95697d5a12ab50",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "platform_win32 · referencias locales",
+      "references_tools": []
+    },
+    {
+      "name": "trazo_inventory_video_candidates_f1.py",
+      "category": "inventory",
+      "bytes": 17008,
+      "sha256": "7948cd479b6fbffb8ef1d9b4926ae4a7dc6fa31b3fbb84e13687fce1018c18e5",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_inverse_wireframe_check.py",
+      "category": "inverse",
+      "bytes": 5291,
+      "sha256": "66ca1b32ff668e9d40868f3a217410a65a2076a1843a846560a9b9369187e5d4",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_laboratorio_acciones.py",
+      "category": "laboratorio",
+      "bytes": 7780,
+      "sha256": "e0500190776a9f58fff174bc1ed786b70530abb5075f62dc0bb36d176c7d101d",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos Laboratorio/Tamaño · despachador de acciones",
+      "references_tools": [
+        "blender_t3_editor_apply.py",
+        "trazo_consensus.py",
+        "trazo_cp1_observation07.py",
+        "trazo_cp2_articulado07.py",
+        "trazo_cp2_posefit07_baseline.py",
+        "trazo_pose_articulated.py",
+        "trazo_pose_normalize.py",
+        "trazo_r6_cleft.py",
+        "trazo_recetas_rescate.py",
+        "trazo_review.py",
+        "trazo_rgb_fusion.py",
+        "trazo_rgb_informe_local.py",
+        "trazo_rgb_landmark_descriptors_r0b.py",
+        "trazo_rgb_observer_onnx.py",
+        "trazo_simetria.py",
+        "trazo_ui_status.py",
+        "trazo_wireframe_dense.py",
+        "trazo_wireframe_mesh.py"
+      ]
+    },
+    {
+      "name": "trazo_landmark_consensus_refine.py",
+      "category": "landmark",
+      "bytes": 12139,
+      "sha256": "c7488235e410fb225ff6704bcc6840b04841fded9bd52f805be269602c1df29c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_landmark_quality_filter.py",
+      "category": "landmark",
+      "bytes": 3801,
+      "sha256": "0b1827009f2be448bc9011df1e0c4479a5980932405a1f058d7e8d8d9545799b",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_landmark_stress_tests.py",
+      "category": "landmark",
+      "bytes": 14757,
+      "sha256": "5122adbd026b4ac568ba97b44c0a5c396f82f0ee4d1cce6d24c537829f6b6296",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_landmark_visibility_eval.py",
+      "category": "landmark",
+      "bytes": 13808,
+      "sha256": "8cea4f440bc5b056f22f9810e69c85ce11b68aadde953f7b8f9401c0cc4cd098",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_local_sweep.py",
+      "category": "local",
+      "bytes": 17781,
+      "sha256": "4016a74238dd5a9263e5a4a45bace52fc2c956c44b26320ae2e7fd687ede0ad5",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_local_sweep_selftest_worker.py",
+      "category": "local",
+      "bytes": 1320,
+      "sha256": "0c46b182f4bad55e7443b2db35c2824f41316735e7fb0019a29ceaf36ecc37c0",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_look.py",
+      "category": "look.py",
+      "bytes": 2443,
+      "sha256": "9ce10782d95a44301e73378ddae72334ad9c5c5af95902df7d0447c83fb7735f",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_look_preview.py",
+      "category": "look",
+      "bytes": 4937,
+      "sha256": "7b938cd246604ecdfe891414cff748ac2d880903b8812f2463bb61aee7fbf9ba",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_marks2d.py",
+      "category": "marks2d.py",
+      "bytes": 5601,
+      "sha256": "28dbcbf7a9d08346997a5ba7e4b541c0da1f14ac682e52a9c8eb00249860ea3d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_marks_v2.py",
+      "category": "marks",
+      "bytes": 12492,
+      "sha256": "c5d21fca17ad87c1e16b430c7472a12bbaf5a2658465043b723a63182bbeb9ef",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_measurement_audit.py",
+      "category": "measurement",
+      "bytes": 9908,
+      "sha256": "e090d3ad5ccef1bdc4d8b18bef4d596ecbd65dcf15fecae33ad377ec191f0f74",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_carve_normalized.py",
+        "trazo_carve_sync_frames.py",
+        "trazo_constrained_deform.py",
+        "trazo_dense_interior_landmarks.py",
+        "trazo_multiview_calibrate.py",
+        "trazo_regularized_pilot.py",
+        "trazo_t3_reference_alignment.py"
+      ]
+    },
+    {
+      "name": "trazo_measurement_audit_postfix.py",
+      "category": "measurement",
+      "bytes": 7639,
+      "sha256": "044cf3ae89d7ecfdda1125d7a966d43919d67d70c6df6763dc4c7fa05d439205",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_carve_normalized.py",
+        "trazo_carve_sync_frames.py",
+        "trazo_constrained_deform.py",
+        "trazo_dense_interior_landmarks.py",
+        "trazo_regularized_pilot.py",
+        "trazo_t3_reference_alignment.py"
+      ]
+    },
+    {
+      "name": "trazo_morph_leg_sensitivity.py",
+      "category": "morph",
+      "bytes": 5985,
+      "sha256": "75237b908b5b41f84b47ad0034ceccdb02ad6d0db6aec9500eeefdd90f430ad9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_morph_leg_silhouette_sensitivity.py",
+      "category": "morph",
+      "bytes": 11514,
+      "sha256": "29442fd275b238de1b9c27d59b399999cab8bcb3404bec861604a0ed97e30797",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_multihmr_anny_probe.py",
+      "category": "multihmr",
+      "bytes": 8367,
+      "sha256": "1b70a47546fcf40f0658951bbf7cebb2e3187dda3c1815d94587d0796c150494",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_multihmr_landmarks_compare.py",
+      "category": "multihmr",
+      "bytes": 5344,
+      "sha256": "26d297944f1faf2e834edd21a09ca08859af8989ea94d9efe3cc383a1ed97bcf",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_multihmr_pose_silhouette.py",
+      "category": "multihmr",
+      "bytes": 8599,
+      "sha256": "b60b9681648409b4ad6ce7ae8602dc37899aa0085e8d2a7ff3e137c62c14811d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_multihmr_raphael_orig_probe.py",
+      "category": "multihmr",
+      "bytes": 8293,
+      "sha256": "f7f418a0ce0eff5b62cd984244e6a30ba53cba136a7d3bd8ec9ff53fdb39f74c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_multiview_calibrate.py",
+      "category": "multiview",
+      "bytes": 5960,
+      "sha256": "e74eb1827c81ac15407270fd539edcfb6ee286fd564dd78fb275d07bae684af5",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_notificacion.py",
+      "category": "notificacion.py",
+      "bytes": 4727,
+      "sha256": "7faf3d8dd25431c39fea63367289c663142919051745954e3ee1ab6ee0538b37",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_objective_v2.py",
+      "category": "objective",
+      "bytes": 15530,
+      "sha256": "c7f1992ac2e6eaef3f05aa87973a900db6b20382e2af6f916faf5746bb88c63c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_perchance.py",
+      "category": "perchance.py",
+      "bytes": 11813,
+      "sha256": "c370c6af0908a52682e4f296cf35668a76639b6406bda854de1b0702807b0066",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos Perchance · mod_tool",
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose.py",
+      "category": "pose.py",
+      "bytes": 1668,
+      "sha256": "f0cf3229a6f258988ab0cb52f4e25850da67a7722106af370e99c3584ac6dcfa",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose_articulated.py",
+      "category": "pose",
+      "bytes": 5933,
+      "sha256": "4a6e83cc124b840080ad1872d691cfea2b9d153bd441128cd05ac1126a03db0a",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose_gait_metrics.py",
+      "category": "pose",
+      "bytes": 15117,
+      "sha256": "7c7267cb3747793fcf05eff1a4f325100967475816013ca3dffcbb595ec348e8",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose_mask_carve.py",
+      "category": "pose",
+      "bytes": 3773,
+      "sha256": "5909caeb57d6260767996d3b3d20a09f93494f61ca3ac8525af30d7d73945994",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose_normalize.py",
+      "category": "pose",
+      "bytes": 3805,
+      "sha256": "1f23cab5e85f2130015622ea20e481a0d166d2aaa7d46e6c2972f42d96809921",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose_preview.py",
+      "category": "pose",
+      "bytes": 5936,
+      "sha256": "8ced97a137c0cc3f8952e1f0d5fd6449b54487f9b9a702494144a1fde9d29043",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_pose_sideback_normalize.py",
+      "category": "pose",
+      "bytes": 4691,
+      "sha256": "67962612f2443f584dc3dc7c5c74c10383147f154f6f60f50b7948f863f723ae",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_preserve_db_blocks.py",
+      "category": "preserve",
+      "bytes": 3672,
+      "sha256": "f13c92f6feeb7479e13a7936e88abf991d3b522a4eeffa44b945b219f98ea3f7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_proportion_benchmark_validate.py",
+      "category": "proportion",
+      "bytes": 23840,
+      "sha256": "4d6ddda23712b724513e91d7fa6858e0cce46ad6ad5d5ebaa7180825417b5eb1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_proportion_benchmark.py"
+      ]
+    },
+    {
+      "name": "trazo_proportion_compare.py",
+      "category": "proportion",
+      "bytes": 22886,
+      "sha256": "d89cd3ce64f11a316a0677c5f469fba3c6a913dd9094aa70ef9b8bbbbd5d6889",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_proportion_estimate.py",
+      "category": "proportion",
+      "bytes": 7920,
+      "sha256": "d685ab1116451e175df5f337eb36339c57f860b3088857c1f1e99bb2395d058e",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_proportion_grade_estimate.py",
+      "category": "proportion",
+      "bytes": 7394,
+      "sha256": "ce1366dc3a8ea1c09927451381db368c0283504c84b917579cc1460897c3f384",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_proportion_grade_fresh_e01.py",
+      "category": "proportion",
+      "bytes": 7692,
+      "sha256": "e93325b9de238c482bf4846554f82c400f921567fffc01494bd8b3a047607ba9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_r6_choices.py",
+      "category": "r6",
+      "bytes": 7373,
+      "sha256": "4d22ac6b8812ef350f64b1861f89dee15ee5556ebd0133ec79e9d460003e3496",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_r6_cleft.py",
+      "category": "r6",
+      "bytes": 9249,
+      "sha256": "2006aba00a615d7de04ace2931ef3c7cd441b5f6ab5c4d732ce15781582fe83b",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_r6_homogeneous.py",
+      "category": "r6",
+      "bytes": 7259,
+      "sha256": "376f1757853534c7a22635cf0e7bd8c5a3dc30641a82802b81d89d24bcd750bb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_r6_samples.py",
+      "category": "r6",
+      "bytes": 7783,
+      "sha256": "5d6ae2cdff49bf96ca124a93ddc113aa25936fe05f102604ab4a9d56e052ccc8",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_raphael_extension2_register.py",
+      "category": "raphael",
+      "bytes": 6249,
+      "sha256": "e2e0f3b3354df10db5b12410157619e5841bdab2e603905e19db60e611500aeb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_raphael_extension_register.py",
+      "category": "raphael",
+      "bytes": 5880,
+      "sha256": "6e1a9bb09723804edfdd108cf4740763a780b606794163c9310cbf6dce8d4486",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_recetas_rescate.py",
+      "category": "recetas",
+      "bytes": 2616,
+      "sha256": "d3b91a549a1898c80ac407db2bcd9fd393d9ef49e70279e08f2ea7be6ac9e06a",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_reference_db.py",
+      "category": "reference",
+      "bytes": 27452,
+      "sha256": "365c78e1788edfa0c5103bece05f047f2e55626795cd5c0895a461e6ffe1f949",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "platform_win32 · botón base referencias",
+      "references_tools": [
+        "trazo_consensus.py",
+        "trazo_intake.py",
+        "trazo_review.py",
+        "trazo_ui_status.py",
+        "trazo_wireframe.py",
+        "trazo_wireframe_dense.py",
+        "trazo_wireframe_mesh.py"
+      ]
+    },
+    {
+      "name": "trazo_regularized_dense_v02.py",
+      "category": "regularized",
+      "bytes": 7012,
+      "sha256": "605f35ca27e4366c996745d73045d88b4514778939c9645db49e646fd32987be",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_regularized_pilot.py",
+      "category": "regularized",
+      "bytes": 6862,
+      "sha256": "1c7fb09157fbdc0f250ba7a5febfc821e6be913560216c7a19c84f91aeb63897",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_reticle_inverse_estimator.py",
+      "category": "reticle",
+      "bytes": 14893,
+      "sha256": "2f710bf76ff64487c6687dc141731fd2f28bc86bd42e6e384c981314bda0af04",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_review.py",
+      "category": "review.py",
+      "bytes": 27707,
+      "sha256": "b20bdb923665cb1c119d404034f3393e2f65270a71604426bb733fd75d0e7f0b",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_dense_silhouette_r2a.py",
+      "category": "rgb",
+      "bytes": 11478,
+      "sha256": "a69990369756fbdc652a6e32940d17da246aa4db974d046cb9b3c6e7d50fa2ce",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_fusion.py",
+      "category": "rgb",
+      "bytes": 8446,
+      "sha256": "ef8056dbfb97ea7fbd0f97aaf27c4ba184d2b489badabaeb17a9bb3a805ec1e4",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_informe_local.py",
+      "category": "rgb",
+      "bytes": 30104,
+      "sha256": "8fb689a9fd8f562e733c875fda4e4a76abf130552763313c16e8bce029e5fa43",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos T3-RGB · Regenerar informe local",
+      "references_tools": [
+        "test_local_infra_t3rgb.py",
+        "trazo_local_sweep.py",
+        "trazo_local_sweep_selftest_worker.py"
+      ]
+    },
+    {
+      "name": "trazo_rgb_integration.py",
+      "category": "rgb",
+      "bytes": 10710,
+      "sha256": "1f075263880a8839b2564471d031f7f8331db94fafb1bbc56fc8de87ade135fb",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_landmark_descriptors_r0b.py",
+      "category": "rgb",
+      "bytes": 12036,
+      "sha256": "c4dedb3a8fdcd9d1407f88549050d38ab820e1dfefe59c97b0e362a26156b088",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_landmark_impute_r1e.py",
+      "category": "rgb",
+      "bytes": 6520,
+      "sha256": "89a8fb118af2e3af58b94cd469fde97d87017b0b1e208a72f12517fba83783fa",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_observer_onnx.py",
+      "category": "rgb",
+      "bytes": 12679,
+      "sha256": "2433d4ce448f45842bc6d98bfdad29a81781ac53531d1c5414b026850763066f",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_observer_onnx_r0c.py",
+      "category": "rgb",
+      "bytes": 7121,
+      "sha256": "fca9cdab027a91efb4cffe65dbd7ab16bc9f87db2de0f15b9b0aa2240ac6fef6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_part_proportions.py",
+      "category": "rgb",
+      "bytes": 11847,
+      "sha256": "237bdcf23af1a42408a1e0a8a2174ee99685e2698125ceb2775dea963bbaf2b4",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_part_stability.py",
+      "category": "rgb",
+      "bytes": 8024,
+      "sha256": "71396bb222fcf1a919c05b62b993950c35d614a2db7f79b7771d52ff02b875c3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_bias_r1c_b2.py",
+      "category": "rgb",
+      "bytes": 4035,
+      "sha256": "f6fe70c0d8aaaf7b65cb420579557fcdee19ed5cab7cb790a078a75f90ce83d3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_camera_r1.py",
+      "category": "rgb",
+      "bytes": 11281,
+      "sha256": "6770a01d90111bf16aeb72e0e161b898bfc9238ab8ab9c7b6e33f2ba0eb3f1a9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_camera_r1b.py",
+      "category": "rgb",
+      "bytes": 4461,
+      "sha256": "6752e3f2e6d6dbb93aec5a1d8439d852fe68d1b977673cd88b059e86562dd23c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_graph_r1e_b3.py",
+      "category": "rgb",
+      "bytes": 6915,
+      "sha256": "16d982e163d0b2963498c0957d9ef26f1a66d7c03fffe2bad86be6210c5d1f4a",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_impute_r1e_b.py",
+      "category": "rgb",
+      "bytes": 5349,
+      "sha256": "b6cc1d3868d822401b5478863cce0694fa5c773b09c9fedeb1bee1fc0f15c8a2",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_impute_r1e_b2.py",
+      "category": "rgb",
+      "bytes": 6652,
+      "sha256": "5f16c70c22536ae1920b5f0a6e76eb348cc2970082150ed3879b01c7050800a0",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_pose_kinematics_r1c_b1.py",
+      "category": "rgb",
+      "bytes": 5728,
+      "sha256": "cbc4a449e139bdfc45355b0afcbd8f7fc279b5aba70a1fdeb0ae1083ab95f087",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_silhouette_batch_r2b.py",
+      "category": "rgb",
+      "bytes": 7836,
+      "sha256": "3f03f1e0754ebfc09b4cd33d6a250455a90776333b440bc03629220705095db6",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_silhouette_signature_r1d.py",
+      "category": "rgb",
+      "bytes": 4042,
+      "sha256": "8f82add456db672ec95887f6e0a0969c51e6b93cac09683aadc097c0fb1d9b6c",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_rgb_solver_align.py",
+      "category": "rgb",
+      "bytes": 9132,
+      "sha256": "469c2b28e00c92eee6cc7f67625a7dedbe42e8fa72c163189b830b8f64aaa15a",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_sapiens2_nude_refs.py",
+      "category": "sapiens2",
+      "bytes": 5334,
+      "sha256": "0b5db493a4fdfbe23109ecef1c79fdfd9c041c91d24dbfc602b7f4cd886fb321",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_sapiens2_pointmap_probe.py",
+      "category": "sapiens2",
+      "bytes": 7568,
+      "sha256": "5647dc44885c2abc7b49ede5458b8a8004e9efe5b26dded3567f17d2c9869382",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_sapiens2_probe_summary.py",
+      "category": "sapiens2",
+      "bytes": 5574,
+      "sha256": "2a5ee09c0fb64e98720a31485c394e45c73f8d53d9e4a94f04ca6725dabb81e0",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_sculpt_session.py",
+      "category": "sculpt",
+      "bytes": 12383,
+      "sha256": "4003a16caacd25fb3d5ade655f0da37e468c7a1e6b59e5261c8fb1642da25b20",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_s01_checkpoint_measure.py",
+        "blender_t3_sculpt_session_init.py"
+      ]
+    },
+    {
+      "name": "trazo_showcase_app_metrics.py",
+      "category": "showcase",
+      "bytes": 6419,
+      "sha256": "eedb830d617f9973c1d5a6f010386eba9c0ce631d968eeb2dae2c7283d617a0f",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_simetria.py",
+      "category": "simetria.py",
+      "bytes": 13909,
+      "sha256": "47f32f5be34618639c2267dd4e14e0715f4c4629598b95b42f3f33baa6816795",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_spec_preview.py",
+      "category": "spec",
+      "bytes": 4863,
+      "sha256": "744911a729793f4352c11756947158e4bc53144d7ab2ca3112c8247e33ce9b73",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_state_audit.py",
+      "category": "state",
+      "bytes": 31503,
+      "sha256": "09ff0387ea2f2153ff7f05e9c4f78a257715e23c3e1a884b4b80225b693ccbf1",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "blender_s01_checkpoint_measure.py",
+        "blender_t3_triangle_annotations.py",
+        "trazo_constrained_deform.py",
+        "trazo_coordinate_contract.py",
+        "trazo_dense_contour_landmarks.py",
+        "trazo_landmark_consensus_refine.py",
+        "trazo_landmark_stress_tests.py",
+        "trazo_landmark_visibility_eval.py",
+        "trazo_preserve_db_blocks.py",
+        "trazo_reference_db.py",
+        "trazo_regularized_pilot.py",
+        "trazo_sculpt_session.py",
+        "trazo_t3_reference_alignment.py",
+        "trazo_triangle_overlay.py",
+        "trazo_ui_status.py"
+      ]
+    },
+    {
+      "name": "trazo_t3_reference_alignment.py",
+      "category": "t3",
+      "bytes": 15671,
+      "sha256": "0ed207d75ef5d88b5d3f5691bc1eedc210141c9ae7c0b28cb98becba6f01a917",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_triangle_overlay.py",
+      "category": "triangle",
+      "bytes": 1865,
+      "sha256": "f53939a33a0bac1c11afcad630e147a89fbc4473511db904af05b8dfc9c43d8d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_ui_status.py",
+      "category": "ui",
+      "bytes": 31286,
+      "sha256": "2f8ea315334e9cc18705ddc20716d4e60eae409e781bc615cba3a193b5393dfc",
+      "status": "CONECTADA_DIRECTA_APP",
+      "direct_binding": "Módulos · mod_refresh",
+      "references_tools": []
+    },
+    {
+      "name": "trazo_uncertainty_d.py",
+      "category": "uncertainty",
+      "bytes": 17368,
+      "sha256": "a30ea8d8f55df46aec049376f9b38c215881a9dbe613bedaace49eed68bc95bd",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_uncertainty_d_fresh_e01.py",
+      "category": "uncertainty",
+      "bytes": 8164,
+      "sha256": "f34e9e1847a806b87f3ed36f048c15ec196ec2fc37eff7b7f5dbb0395febf11d",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": [
+        "trazo_uncertainty_d.py"
+      ]
+    },
+    {
+      "name": "trazo_upscaled_raphael_eval.py",
+      "category": "upscaled",
+      "bytes": 9343,
+      "sha256": "b19dc96941bae589637a2c1a698dde1f8d4c3df0942c8912ee61001cb59dfde3",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_video_motion_audit.py",
+      "category": "video",
+      "bytes": 8579,
+      "sha256": "c47c227136465c3f9ded6939017bc4cfd158a3dc4211bc38088c746194f92aa9",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_voxel_mesh_build.py",
+      "category": "voxel",
+      "bytes": 3179,
+      "sha256": "87cf66839ee33ca418232499aae0b01e5cc074888939f7ce9d3679bbf2ebba3b",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_wardrobe.py",
+      "category": "wardrobe.py",
+      "bytes": 2111,
+      "sha256": "fabe1c599bbc4fe43976f6c099f6cb5f9851f4ffc8d8f08c9629a8a84f36892a",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_wardrobe_integrator.py",
+      "category": "wardrobe",
+      "bytes": 12687,
+      "sha256": "86305ab25b7f72017c31c43b2b3f2f2e52fbbfa7b27bc5e787a1f34939e603e7",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_wireframe.py",
+      "category": "wireframe.py",
+      "bytes": 13142,
+      "sha256": "cfad395327459c43fc72baf78913cc4b908b881d4d658a1c060fb3676f21c242",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_wireframe_dense.py",
+      "category": "wireframe",
+      "bytes": 13816,
+      "sha256": "e916010f0bc4ddddee9277808020446e501d5f1117d116cac638ac38aabff42c",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "trazo_wireframe_mesh.py",
+      "category": "wireframe",
+      "bytes": 19753,
+      "sha256": "4fe638081e47a8e2287361c31af5fc93526c272ae2e1c2c430341020748a3977",
+      "status": "REFERENCIADA_DESDE_HERRAMIENTA_CONECTADA",
+      "direct_binding": null,
+      "references_tools": []
+    },
+    {
+      "name": "u_curve_correction.py",
+      "category": "u",
+      "bytes": 1199,
+      "sha256": "6db6c3ba57868dc6b0d66bdec5aafc13833cfe0897353244e0341d03590643b0",
+      "status": "SOLO_CLI_SIN_REFERENCIA_APP",
+      "direct_binding": null,
+      "references_tools": []
+    }
+  ],
+  "limits": [
+    "Referencia indirecta=el nombre del archivo aparece en el código de una herramienta conectada;no prueba que esa rama se ejecute ni que la conexión sea visible para el usuario.",
+    "Conexión directa = llamada de lanzamiento en C;no prueba clic real ni que el resultado sea correcto.",
+    "El estado refleja la fuente actual,no la promesa de producto.",
+    "No se ejecutaron herramientas ni se modificaron mallas en esta auditoría."
+  ]
+}

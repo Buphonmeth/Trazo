@@ -1,0 +1,57 @@
+# Reporte — 2026-12-28 — T3-RGB: auditoría de retención de artefactos y espacio en C:
+
+## COMPROBACIÓN DE ALCANCE (obligatoria, se rellena ANTES de editar)
+
+- **Tipo de objetivo:** `PRODUCTO`.
+- **Herramienta objetivo (ORDEN_HERRAMIENTAS):** `T3`, rama T3-RGB; mantenimiento de artefactos de build y entorno de la rama activa. No se modifica geometría, estado, app ni candidato.
+- **Fase del PLAN_PRODUCTO:** `4` — pose, export y comprobación externa; laboratorio experimental en build con T3 NO APROBADO.
+- **Historia de usuario / objetivo:** tras la pregunta por el espacio ocupado en C:, el usuario dice «creo que tienes que revisar que vamos a seguir usando y que no». Se audita qué artefactos necesita el flujo T3-RGB activo, qué es evidencia reutilizable que puede archivarse y qué son cachés descartables.
+- **Entrega verificable:** informe reproducible con tamaños reales, fecha y referencias de uso; clasificación explícita **CONSERVAR / ARCHIVAR EN F: / LIMPIAR CACHÉS / NO TOCAR**; verificación de que las herramientas activas recientes no cargan Sapiens2, multiHMR, Anny ni torch; propuesta cuantificada. **Sin borrar ni mover nada** hasta autorización expresa del usuario.
+- **Prueba de aceptación técnica:** (1) inventario de tamaños de build, docs, entorno y modelos; (2) comprobar imports y dependencias de las herramientas modificadas el 27–28 de diciembre; (3) listar categorías con tamaño en GiB y motivo; (4) SHA del estado y fuente sin cambios; (5) ningún archivo movido, borrado o modificado por la auditoría; (6) plan de archivo frío con ruta alternativa F: y manifiesto de restauración.
+- **Prueba en la app nativa (obligatoria si `PRODUCTO`):** no se toca la UI ni se afirma clic CUA. Es una auditoría de mantenimiento; no cuenta como prueba nativa de producto.
+- **Método de medición:** tamaños por suma de bytes de sistema de archivos (GiB = 1024³), fechas de modificación, listado de contenidos, búsqueda estática de rutas e imports en `trazo/tools/*.py` y referencias en `docs/ESTADO_ACTUAL.md`. Sin IA, sin red, sin medición de imagen.
+- **Medidas de la base:** T3 NO APROBADO; `measurement_fit=false`; R1–R6 no validados; R7 0/368233. Esta auditoría no desbloquea esas puertas.
+- **Porcentaje/casos definidos:** 6/6 controles técnicos anteriores. No se evalúa aprobación estética ni anatómica.
+- **Herramientas existentes que reutilizo:** `trazo_laboratorio_acciones.py`, scripts recientes de pose/morfos/campañas, estado del editor, manifiestos de candidatos y el árbol de `build`/`docs/references`.
+- **¿Usa relieve/hull/marcas/referencias de la elfa?** No. No toca referencias ni marcas.
+- **Marcas 2D — estado:** no se tocan; R7 0/368233.
+- **Resultado de la puerta:** `PASA` tras verificar con `tools/check_scope.py`.
+
+## Estado en una línea
+`EN_CURSO_PRODUCTO / AUDITORIA_DE_RETENCION / SIN_BORRAR_NI_MOVER`
+
+## Criterios de clasificación declarados antes de proponer
+- **CONSERVAR EN C:** imprescindible para la próxima pasada T3-RGB (revisión visual de mama, continuación de forma, guardas y registro) o para la app/estado vigente: fuentes, candidato aplicado, app, estado, herramientas, `assets`, `dist`, caja activa de `build` y observaciones pequeñas de `forward_senos`.
+- **ARCHIVAR EN F:** no se usa en el bucle activo, pero es evidencia/licencia/reutilizable. Se mueve a `F:\Trazo_archivo_20261228\` conservando todo (no se borra) y se registra el mapeo. F: tenía 532,37 GB libres.
+- **LIMPIAR CACHÉS:** contenido regenerable sin valor de proyecto: cachés de uv/pip/npm, Temp e instalador ya usado.
+- **NO TOCAR:** juegos, datos personales, AppData de usuario ajeno a Trazo, `.dsh` (runtime, sesiones y adjuntos del agente), estado/candidato/editor, GLB y app vigente.
+
+## Resultado de la auditoría
+- `tools/trazo_auditoria_retencion.py` SHA-256 `74570cc2ed2cca2d11133e2e18a0579c71e74ddf24d2df2ae113dafefba56c7e`; `py_compile` OK; ejecutado con el Python del runtime. Plan escrito en `build/auditoria_retencion_20261228/RETENCION_C_20261228.json` SHA-256 `6e202fae9fa5942b1529827c9aed2915bed689376d5c084e11e1c44da331b1db`. **No se movió, borró ni modificó ningún artefacto**; estado `8c2a3dba…14bec` y fuente `6246ee2c…d82c` sin cambios (verificado antes/después).
+- Estado de unidades durante la auditoría: **C: 446,60 GiB totales, 6,19 GiB libres**; **F: 537,90 GiB totales, 532,37 GiB libres**; D: y E: también tienen espacio. La operación propuesta es archivar en `F:\Trazo_archivo_20261228\`, no borrar evidencia.
+
+| Categoría | Contenido principal | Tamaño |
+|---|---|---:|
+|**CONSERVAR EN C** (38 entradas)|Caja activa T3-RGB 0,363 GiB (pose_afinada_v03, rig_limpio_v03, campañas tren v01/v02, relleno medial v2, campaña mama, validaciones), evidencia reciente 0,209 GiB, backups recientes 0,310 GiB, assets 1,092, docs sin forward_R1 1,188, dist 0,375, app 0,155, tools 0,006, exports 0,051; entorno `.dsh` 2,335, app DSH 1,10, Blender 0,925 + Roaming 0,353|**8,482 GiB**|
+|**ARCHIVAR EN F** (2160 entradas)|`build/vendor` salvo notification_deps 7,176 GiB (Sapiens2 3,48, multiHMR 1,43, Anny 1,18, deps 0,84, repos); `docs/.../forward_R1` 3,429; `anny_cache` 1,441; `sculpt_sessions` 0,716; `preview` 0,487; `ort_sdk` 0,297; 12 backups antiguos 1,698; 117 directorios de experimentos anteriores 0,597; 2025 archivos sueltos antiguos de build 1,481|**17,321 GiB**|
+|**LIMPIAR CACHÉS** (5 entradas)|`AppData\Local\uv\cache` 4,075; `pip\cache` 0,782; `Temp` 0,431; instalador MSI de Blender 5.3.1 en Descargas 0,357; `npm-cache` 0,351|**5,995 GiB**|
+|**NO TOCAR** (contexto)|Epic Games 100,25, Krita 12,78, Android 13,44, Arduino15 7,77, Ableton 7,68, Papelera 7,34, Steam 5,60, Escritorio 5,14, Descargas 24,16; no es de Trazo ni se toca|182,766 GiB listados|
+
+- **Liberación estimada:** 17,321 GiB en F: + 5,995 GiB borrados = **23,316 GiB**. C: pasaría de 6,19 GiB libres a ~29,5 GiB libres, y F: quedaría con >515 GiB libres. Es una estimación previa a ejecutar; el espacio real se verifica después.
+- **Dependencias activas verificadas:** de las **37 herramientas** modificadas el 27–28 de diciembre (pose, rig, morfos, campañas, validaciones y análisis), los imports reales son `bpy`, `numpy`, `PIL`, `scipy`, `cv2` y biblioteca estándar; **0 imports** de torch, onnxruntime, rtmlib, Sapiens, multiHMR o Anny. La mención a Sapiens en `trazo_evaluar_pose_camara_general.py` es texto de límites, no un import. `trazo_laboratorio_acciones.py` tampoco usa detectores; su prueba de notificaciones sí usa el módulo `winotify` vendorizado, por eso **`build/vendor/notification_deps` se conserva en C**.
+- **Qué sigue en uso real:** la rama T3-RGB activa usa Blender + Python del runtime + numpy/SciPy/PIL/OpenCV, las observaciones ya calculadas de `forward_senos` y la caja build activa. **No** usa los modelos Sapiens2/multiHMR/Anny ni el banco bruto forward_R1; ésos son precisamente los grandes candidatos a archivo frío. La app/producto conserva `assets`, `dist` (incluido BiRefNet ONNX), `app`, su estado y `notification_deps`.
+- **Qué se pierde/queda pendiente al archivar:** las herramientas históricas de detección (`trazo_cp1_*`, `trazo_sapiens2_*`, `trazo_multihmr_*`, `trazo_anny_*`) y las recalibraciones forward que leen `forward_R1` no funcionarán hasta restaurar los modelos/datos desde F: (o cambiar su ruta). Las herramientas activas del 27–28 dic no dependen de ellos. Nada se borra: se conserva en `F:\Trazo_archivo_20261228\` con mapeo de rutas y manifiesto de restauración.
+- **Backups:** se quedan en C las dos copias completas más recientes (límite distancia y corrección ojos) y los dos snapshots pequeños de estado de aplicación mamaria; los 12 backups de 24–25 dic se archivan en F:. Todos siguen referenciados en el historial; no se borran.
+- **Decisión:** ejecutar sólo tras autorización expresa del usuario. Orden propuesto: (1) crear manifiesto y mover a F: los 17,321 GiB de archivo frío; (2) verificar hashes de origen/destino y que las herramientas activas siguen funcionando; (3) limpiar los 5,995 GiB de cachés; (4) actualizar la nota de rutas históricas. No se toca nada de Epic Games, Krita, Android, Arduino, Ableton, Steam, Descargas del usuario ni la Papelera.
+- **Límites:** los tamaños son de una instantánea; algunos archivos están en uso o cambian (logs, Temp). La liberación real puede variar. No se ha validado clic nativo de la app en esta auditoría ni se desbloquea `measurement_fit`; T3 sigue NO APROBADO, R1–R6 no validados, R7 0/368233.
+
+## Ejecución autorizada (2026-12-28)
+- **Autorización del usuario:** «borra los caches y archiva en f». Nuevo ejecutor `tools/trazo_ejecutar_archivo_y_cache.py` SHA-256 `0a88b7de2e9fe5a40fcf446e55e803c7333205347a4db0879e0675876692b41a`; `py_compile` OK. Método seguro: copiar a F: con `robocopy /E` sin borrar origen, verificar árbol completo (rutas relativas + tamaños) y SHA-256 de todos los archivos ≥20 MiB, y **sólo entonces** borrar el origen. Para los 2025 archivos sueltos se verificó además SHA-256 de cada uno antes/después de copiar.
+- **Plan y manifiesto:** plan de auditoría `build/auditoria_retencion_20261228/RETENCION_C_20261228.json` SHA`6e202fae…b1db`; manifiesto de ejecución `build/auditoria_retencion_20261228/EJECUCION_ARCHIVO_CACHE_20261228.json` SHA-256 `72ef654d5aeab49f6143217e4fe68ebb5d4a6fe40690d4cbf661caa906008339`. Copia idéntica en F: `F:\Trazo_archivo_20261228\INDICE_ARCHIVO_20261228.json` (mismo SHA) y guía `F:\Trazo_archivo_20261228\README_RESTAURACION.md`.
+- **Archivado completado:** **140 directorios (15,840 GiB)** y **2025 archivos sueltos (1,481 GiB)** = **17,321 GiB** movidos a `F:\Trazo_archivo_20261228\trazo\` conservando rutas relativas. Incluye vendor de detección (salvo notification_deps), forward_R1, anny_cache, sculpt_sessions, preview, ort_sdk, 12 backups antiguos y 117 experimentos anteriores. `robocopy` sin errores; árbol y hashes verificados en todos los casos; orígenes eliminados sólo tras verificación. `errores=[]`.
+- **Cachés limpiadas:** uv 4,075 GiB, pip 0,782 GiB, npm 0,351 GiB y MSI de Blender 0,357 GiB quedaron en 0; Temp bajó 0,431→0,079 GiB (el resto son archivos en uso de otros procesos, correctamente omitidos con PermissionError). Liberado lógico en cachés ~5,917 GiB. **C: pasó de 6,13 a 26,99 GiB libres (+20,86 GiB reales observados)**; F: pasó de 532,371 a 514,874 GiB libres. La diferencia frente a los 23,3 GiB nominales se explica por hardlinks de uv/pip compartidos con runtimes instalados y por el Temp en uso; no se borró nada fuera de lo autorizado.
+- **Verificación final:** `state_sin_cambios=true` (`8c2a3dba…14bec`), `source_sin_cambios=true` (`6246ee2c…d82c`); siguen presentes `pose_afinada_v03`, `rig_limpio_v03`, `campana_forma_tren_inferior_v02`, `relleno_medial_suave_v02`, `campana_mama_poseada`, `assets`, `dist`, `app`, `tools` y `build/vendor/notification_deps`. `trazo_campana_pareto_mama_poseada.py --self-test` → `SELF_TEST_CAMPANA_MAMA_POSEADA OK`. Estado ejecutado: `ARCHIVO_Y_LIMPIEZA_EJECUTADOS`.
+- **Restauración:** copiar de `F:\Trazo_archivo_20261228\trazo\<ruta>` a `trazo\<ruta>` en C:. Las herramientas históricas de detección (Sapiens2/multiHMR/Anny) y las recalibraciones forward que leen `forward_R1` no funcionarán hasta restaurar esas carpetas; las herramientas activas T3-RGB y la campaña mamaria poseada no dependen de ellas y siguen funcionando. No se tocaron juegos, datos personales, app/estado ni la papelera. T3 sigue NO APROBADO.
+
+---
+**SCOPE_GUARD:** PASA · verificado automáticamente por `tools/check_scope.py`.

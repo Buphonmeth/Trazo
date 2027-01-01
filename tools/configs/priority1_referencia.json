@@ -1,0 +1,14 @@
+{
+  "schema": "trazo.local_sweep.config/1",
+  "id": "priority1_referencia",
+  "description": "Un solo trial determinista: lanza Analizar referencias ONNX mediante el launcher local y registra el resultado de la aplicacion.",
+  "command": ["{python}", "tools/trazo_priority1_launcher_worker.py", "--run", "{run}", "--seed", "{seed}", "--metrics", "{metrics_path}"],
+  "parameters": {"run": ["analizar_referencia"], "seed": [1]},
+  "working_dir": ".",
+  "timeout_s": 3600,
+  "budget_s": 3600,
+  "max_trials": 1,
+  "ranking": {"metric": "status_ok", "direction": "higher"},
+  "acceptance": {"metric": "status_ok", "op": ">=", "threshold": 1},
+  "exploratory_only": false
+}
