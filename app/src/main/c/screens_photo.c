@@ -910,7 +910,11 @@ static int motor_refina_app(App *a) {
 static void draw_pose_t3(App *a, float ox, float oy, float dw, float dh) {
     Ui *u = &a->ui;
     float tri[8];
-    uint32_t line_col = (g_preview_ready && g_preview_dirty) ? C_ACCENT : 0xFF3CC850u;
+    /* g_pose.ok es el veredicto de la pose que se dibuja. g_pose_rc.ok no
+     * sirve aquí: g_pose_rc es la copia escalada para la retícula y puede
+     * quedar obsoleta tras la ruta 2D. */
+    uint32_t line_col = !g_pose.ok ? C_BAD :
+                        ((g_preview_ready && g_preview_dirty) ? C_ACCENT : 0xFF3CC850u);
     for (int i = 0; i < g_pose_tn; ++i) {
         int p0 = g_pose_t[i][0], p1 = g_pose_t[i][1], p2 = g_pose_t[i][2];
         tri[0] = tri[6] = ox + g_pose_v[p0][0] * dw;
@@ -2060,7 +2064,7 @@ static void photo_panel_flow(App *a, UiRect c) {
         }
         if (pose_done) {
             if (ui_button(u, ui_rect(x, y, w, 32), UI_ID,
-                          g_pose_on ? "Ocultar T3 alineado" : "Mostrar T3 alineado",
+                          g_pose_on ? "Ocultar T3" : "Mostrar T3",
                           BTN_GHOST)) {
                 g_pose_on = !g_pose_on;
             }
@@ -2299,7 +2303,14 @@ void scr_photo(App *a) {
             label_y += 16;
         }
         if (g_pose_on) {
-            if (g_preview_ready && g_preview_dirty)
+            /* La pose mostrada solo se etiqueta como alineada si el solver la
+             * aceptó. g_pose.ok es el veredicto real; g_pose_rc.ok no sirve
+             * porque g_pose_rc queda invalidada/obsoleta tras la ruta 2D. */
+            if (!g_pose.ok)
+                ui_text(u, art.x + 12, label_y, 10.5f, FONT_SEMIBOLD, C_BAD,
+                        "T3 NO alineado (%s): error medio %.2f px · máximo %.2f px",
+                        g_pose_is_3d ? "3D" : "2D", g_pose_rms, g_pose_max);
+            else if (g_preview_ready && g_preview_dirty)
                 ui_text(u, art.x + 12, label_y, 10.5f, FONT_SEMIBOLD, C_ACCENT,
                         "T3 vista previa (no aplicada): error medio %.2f px · máximo %.2f px",
                         g_pose_rms, g_pose_max);
