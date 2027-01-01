@@ -2,12 +2,14 @@
  * @file screens_photo.c
  * @brief Referencia fotográfica: esqueleto, pose, canon y ropa.
  *
- * ESTADO (2026-12-30): pantalla de foto con UNA acción principal tras elegir
+ * ESTADO (2027-01-01): pantalla de foto con UNA acción principal tras elegir
  * la imagen: «Medir esta foto» ejecuta pose 3D, retícula, medida de triángulos
  * y propuesta de morfos. El panel muestra el resultado o la abstención; la
  * propuesta solo se aplica con una confirmación explícita en memoria. El
- * esqueleto de 15 puntos se puede arrastrar, pero no es obligatorio. La ruta
- * manual antigua y el diagnóstico quedan plegados en «Opciones avanzadas».
+ * esqueleto de 15 puntos se puede arrastrar, pero no es obligatorio. En
+ * «Opciones avanzadas» hay una vista previa de morfos aislada (no toca
+ * g_motor.key_values ni g_reticula) con promoción explícita por archivo. La
+ * ruta manual antigua y el diagnóstico quedan plegados allí.
  * La pose tiene calidad/rechazo provisional; no es un gate CP2 aprobado.
  *
  * MAPA:
@@ -21,6 +23,10 @@
  *   photo_measure_all                       botón único: pose -> retícula ->
  *                                            medida -> propuesta, reutilizando
  *                                            la retícula ya construida.
+ *   photo_preview_panel / g_preview_keys     vista previa aislada de morfos;
+ *                                            el overlay usa claves explícitas.
+ *   photo_guardar_vista_previa_t3            promoción a la propuesta JSON;
+ *                                            no copia valores a g_motor.
  *   photo_panel_flow                       pasos, estados y opciones avanzadas.
  *
  * PENDIENTE:
@@ -518,6 +524,87 @@ static int g_refina_ready = 0;
 static char g_refina_photo[1024];
 static bool g_photo_advanced = false;
 
+/* Vista previa aislada de morfos. Ningún slider escribe g_motor.key_values ni
+ * g_reticula: el overlay de abajo recibe este buffer de forma explícita. */
+#define PHOTO_MAX_PREVIEW_KEYS 128
+#define PHOTO_PREVIEW_ROWS 6
+static float g_preview_keys[PHOTO_MAX_PREVIEW_KEYS];
+static float g_preview_undo[PHOTO_MAX_PREVIEW_KEYS];
+static int g_preview_ready = 0;
+static int g_preview_dirty = 0;
+static int g_preview_only_measure = 1;
+static int g_preview_page = 0;
+static char g_preview_msg[192] = "";
+static int g_preview_msg_kind = 0;
+
+static const char *photo_preview_key_name(uint32_t i) {
+    if (!g_motor.key_names || i >= g_motor.n_keys) return "";
+    return (const char *)g_motor.key_names[i];
+}
+
+static int photo_preview_key_allowed(const char *name) {
+    if (!name || !name[0] || strcmp(name, "Basis") == 0) return 0;
+    if (g_preview_only_measure && strncmp(name, "measure-", 8) != 0) return 0;
+    return 1;
+}
+
+static int photo_preview_count_keys(void) {
+    int n = 0;
+    for (uint32_t i = 0; i < g_motor.n_keys && i < PHOTO_MAX_PREVIEW_KEYS; ++i)
+        if (photo_preview_key_allowed(photo_preview_key_name(i))) n++;
+    return n;
+}
+
+static int photo_preview_changed_count(void) {
+    int n = 0;
+    if (!g_motor_base_keys || !g_preview_ready) return 0;
+    for (uint32_t i = 0; i < g_motor.n_keys && i < PHOTO_MAX_PREVIEW_KEYS; ++i) {
+        if (strcmp(photo_preview_key_name(i), "Basis") == 0) continue;
+        if (!isfinite(g_preview_keys[i])) continue;
+        if (fabsf(g_preview_keys[i] - g_motor_base_keys[i]) > 1e-6f) n++;
+    }
+    return n;
+}
+
+static int photo_preview_sync_from_motor(void) {
+    if (!g_motor_ready || !g_motor.key_values || !g_motor.key_names ||
+        g_motor.n_keys == 0 || g_motor.n_keys > PHOTO_MAX_PREVIEW_KEYS) {
+        g_preview_ready = 0;
+        g_preview_dirty = 0;
+        return 0;
+    }
+    for (uint32_t i = 0; i < g_motor.n_keys; ++i) {
+        float v = g_motor.key_values[i];
+        if (strcmp(photo_preview_key_name(i), "Basis") == 0) v = 0.0f;
+        if (!isfinite(v)) {
+            g_preview_ready = 0;
+            g_preview_dirty = 0;
+            return 0;
+        }
+        g_preview_keys[i] = v;
+        g_preview_undo[i] = v;
+    }
+    g_preview_ready = 1;
+    g_preview_dirty = 0;
+    g_preview_page = 0;
+    g_preview_msg[0] = '\0';
+    g_preview_msg_kind = 0;
+    return 1;
+}
+
+static void photo_preview_restore_undo(void) {
+    if (!g_preview_ready || !g_motor.key_values || g_motor.n_keys == 0) return;
+    uint32_t n = g_motor.n_keys < PHOTO_MAX_PREVIEW_KEYS ? g_motor.n_keys : PHOTO_MAX_PREVIEW_KEYS;
+    memcpy(g_preview_keys, g_preview_undo, (size_t)n * sizeof(float));
+    g_preview_dirty = 0;
+    snprintf(g_preview_msg, sizeof(g_preview_msg), "Vista previa restaurada al valor del modelo oficial");
+    g_preview_msg_kind = 1;
+}
+
+static const float *photo_preview_overlay_keys(void) {
+    return g_preview_ready ? g_preview_keys : NULL;
+}
+
 static void silueta_clear_proposal(void) {
     motor_ajuste_silueta_free(&g_silueta);
     g_silueta_ready = 0;
@@ -543,6 +630,7 @@ static void photo_reset_analysis(void) {
         free(g_motor.vert_offsets);
         g_motor.vert_offsets = NULL;
     }
+    (void)photo_preview_sync_from_motor();
     silueta_clear_proposal();
     silueta_clear_result();
     g_silueta_seq = 0;
@@ -636,18 +724,21 @@ static int motor_pose_load(void) {
                    (size_t)g_motor.n_keys * sizeof(float));
     }
     g_motor_ready = 1;
+    (void)photo_preview_sync_from_motor();
     return 1;
 }
 
-/* Recalcula el overlay de la pose ya cargada en g_pose sin volver a ajustarla. */
-static int motor_pose_update_overlay(App *a) {
+/* Recalcula el overlay de la pose ya cargada en g_pose sin volver a ajustarla.
+ * keys_override != NULL evalúa la geometría con esas claves (vista previa)
+ * sin modificar g_motor.key_values; NULL usa el modelo oficial. */
+static int motor_pose_update_overlay(App *a, const float *keys_override) {
     PhotoRef *p = &a->ref;
     if (!g_pose_ready || !p->img.rgba || !g_motor.body_index) return 0;
     float w = (float)p->img.w, h = (float)p->img.h;
     float inv_w = 1.0f / w, inv_h = 1.0f / h;
     int nv = (int)g_motor.n_kept;
     if (nv > POSE_MAX_V) nv = POSE_MAX_V;
-    if (!motor_t3_eval_kept_pose(&g_motor, &g_pose, NULL, g_body_buf)) return 0;
+    if (!motor_t3_eval_kept_pose(&g_motor, &g_pose, keys_override, g_body_buf)) return 0;
     for (int i = 0; i < nv; ++i) {
         float px, py;
         motor_t3_pose_project(&g_pose, g_body_buf[i * 3], g_body_buf[i * 3 + 1],
@@ -735,7 +826,7 @@ static int motor_pose_app(App *a) {
         : motor_t3_pose_fit(&g_motor, &g_pose, obs);
     if (!fit_ok) { app_toast(a, "No se pudo ajustar pose y cámara"); return 0; }
 
-    if (!motor_pose_update_overlay(a)) {
+    if (!motor_pose_update_overlay(a, photo_preview_overlay_keys())) {
         app_toast(a, "No se pudo evaluar el cuerpo en C");
         return 0;
     }
@@ -796,7 +887,7 @@ static int motor_refina_app(App *a) {
             motor_reticula_free(&g_reticula);
             g_rc_ready = 0; g_rc_on = 0;
         }
-        if (!motor_pose_update_overlay(a)) {
+        if (!motor_pose_update_overlay(a, photo_preview_overlay_keys())) {
             app_toast(a, "Pose refinada, pero no se pudo redibujar en C");
             return 0;
         }
@@ -819,6 +910,7 @@ static int motor_refina_app(App *a) {
 static void draw_pose_t3(App *a, float ox, float oy, float dw, float dh) {
     Ui *u = &a->ui;
     float tri[8];
+    uint32_t line_col = (g_preview_ready && g_preview_dirty) ? C_ACCENT : 0xFF3CC850u;
     for (int i = 0; i < g_pose_tn; ++i) {
         int p0 = g_pose_t[i][0], p1 = g_pose_t[i][1], p2 = g_pose_t[i][2];
         tri[0] = tri[6] = ox + g_pose_v[p0][0] * dw;
@@ -827,10 +919,10 @@ static void draw_pose_t3(App *a, float ox, float oy, float dw, float dh) {
         tri[3] = oy + g_pose_v[p1][1] * dh;
         tri[4] = ox + g_pose_v[p2][0] * dw;
         tri[5] = oy + g_pose_v[p2][1] * dh;
-        ui_polyline(u, tri, 4, 1.0f, 0xFF3CC850u);
+        ui_polyline(u, tri, 4, 1.0f, line_col);
     }
     for (int i = 0; i < g_pose_vn; ++i)
-        ui_circle(u, ox + g_pose_v[i][0] * dw, oy + g_pose_v[i][1] * dh, 1.0f, 0xFF3CC890u);
+        ui_circle(u, ox + g_pose_v[i][0] * dw, oy + g_pose_v[i][1] * dh, 1.0f, line_col);
     for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
         float x = ox + g_pose_j[j][0] * dw, y = oy + g_pose_j[j][1] * dh;
         ui_circle(u, x, y, 2.6f, 0xFFFFFFE0u);
@@ -1138,6 +1230,10 @@ static int motor_inferencia_app(App *a) {
 /* Aplica la propuesta en g_motor (memoria) y valida reconstruyendo la retícula;
  * rollback automático si no mejora. No guarda el blend ni el estado. */
 static int motor_inferencia_apply_app(App *a) {
+    if (g_preview_ready && g_preview_dirty) {
+        app_toast(a, "Hay una vista previa de sliders sin promover; deshazla o promuévela antes de aplicar la propuesta de foto");
+        return 0;
+    }
     if (!g_inf_ready || g_inf.status != 1 || !g_rc_img_ready) {
         app_toast(a, "No hay propuesta aplicable o falta la imagen de trabajo");
         return 0;
@@ -1182,6 +1278,7 @@ static int motor_inferencia_apply_app(App *a) {
         else
             app_toast(a, "Propuesta no aplicada");
     }
+    (void)photo_preview_sync_from_motor();
     return 1;
 }
 
@@ -1211,17 +1308,37 @@ static void photo_json_escape(const char *in, char *out, size_t cap) {
     out[n] = 0;
 }
 
-/* Convierte la medición aplicada en memoria en una propuesta persistente para
- * el estado editable. Solo escribe el JSON; el puente Python actualiza el
+/* Escribe una propuesta para el flujo de archivos. values puede ser la
+ * medición oficial (g_motor.key_values) o la vista previa aislada; en ningún
+ * caso el escritor copia valores a g_motor. El puente Python actualiza el
  * estado con respaldo y lanza el aplicador/render sobre una copia T3. */
-static int photo_guardar_medicion_t3(App *a) {
-    if (!g_apply_ready || !g_apply.applied || !g_motor_ready ||
-        !g_motor.key_values || !g_motor_base_keys || !g_motor.key_names) {
-        app_toast(a, "No hay una medición T3 aplicada que guardar");
+static int photo_t3_guardar_propuesta(App *a, const float *values,
+                                      const char *source_type, int only_changed) {
+    if (!values || !source_type || !g_motor_ready || !g_motor.key_values ||
+        !g_motor_base_keys || !g_motor.key_names || g_motor.n_keys == 0) {
+        app_toast(a, "No hay un modelo T3 cargado que guardar");
         return 0;
     }
     if (g_motor.vert_offsets) {
         app_toast(a, "El ajuste residual de silueta aún no se puede guardar como estado de morfos");
+        return 0;
+    }
+    int selected = 0;
+    for (uint32_t i = 0; i < g_motor.n_keys; ++i) {
+        const char *name = (const char *)g_motor.key_names[i];
+        if (!name || !name[0] || !strcmp(name, "Basis")) continue;
+        float v = values[i];
+        if (only_changed && fabsf(v - g_motor_base_keys[i]) <= 1e-6f) continue;
+        if (!isfinite(v) || fabsf(v) > 3.0f) {
+            app_toast(a, "Hay un valor de morfo fuera de rango; no se guardó la propuesta");
+            return 0;
+        }
+        selected++;
+    }
+    if (selected <= 0) {
+        app_toast(a, only_changed
+                         ? "La vista previa no tiene cambios respecto al modelo base"
+                         : "No hay cambios de morfos que guardar");
         return 0;
     }
     char rel[512];
@@ -1230,8 +1347,16 @@ static int photo_guardar_medicion_t3(App *a) {
              "MEDICION_FOTO_T3_PROPUESTA.json");
     char path[1400];
     snprintf(path, sizeof(path), "%s\\..\\%s", plat_exe_dir(), rel);
+    int test_mode = 0;
+#ifdef TRAZO_TESTS
+    const char *test_out = getenv("TRAZO_PROPOSAL_TEST_OUT");
+    if (test_out && test_out[0]) {
+        snprintf(path, sizeof(path), "%s", test_out);
+        test_mode = 1;
+    }
+#endif
     FILE *f = fopen(path, "wb");
-    if (!f) {
+    if (!f && !test_mode) {
         snprintf(path, sizeof(path), "trazo\\%s", rel);
         f = fopen(path, "wb");
     }
@@ -1240,31 +1365,54 @@ static int photo_guardar_medicion_t3(App *a) {
         return 0;
     }
     char photo_esc[2048];
-    photo_json_escape(g_apply_photo, photo_esc, sizeof(photo_esc));
+    const char *photo = (a && a->ref.path[0]) ? a->ref.path : g_apply_photo;
+    photo_json_escape(photo, photo_esc, sizeof(photo_esc));
+    double reticle_iou_before = 0.0, reticle_iou_after = 0.0;
+    double improvement_pct = 0.0, mask_iou = 0.0, coverage = 0.0;
+    int shadow_rescued = 0;
+    if (g_apply_ready && g_apply.applied) {
+        reticle_iou_before = (double)g_apply.reticle_iou_before;
+        reticle_iou_after = (double)g_apply.reticle_iou_after;
+        improvement_pct = (double)g_apply.net_improvement_pct;
+        mask_iou = (double)g_reticula.mask_iou;
+        coverage = (double)g_reticula.obs_covered_ratio;
+        shadow_rescued = g_reticula.shadow_rescued;
+    } else if (g_rc_ready) {
+        reticle_iou_before = (double)g_reticula.mask_iou;
+        reticle_iou_after = (double)g_reticula.mask_iou;
+        mask_iou = (double)g_reticula.mask_iou;
+        coverage = (double)g_reticula.obs_covered_ratio;
+        shadow_rescued = g_reticula.shadow_rescued;
+    }
     fprintf(f,
             "{\n  \"schema\": \"trazo.photo_t3_measurement/1\",\n"
             "  \"photo\": \"%s\",\n"
             "  \"model\": \"assets/models/motor/t3_modelo_motor_v1.bin\",\n"
             "  \"source\": {\n"
-            "    \"type\": \"medicion_foto_c\",\n"
+            "    \"type\": \"%s\",\n"
             "    \"reticle_iou_before\": %.6f,\n"
             "    \"reticle_iou_after\": %.6f,\n"
             "    \"improvement_pct\": %.4f,\n"
             "    \"mask_iou\": %.6f,\n"
             "    \"coverage\": %.6f,\n"
-            "    \"shadow_rescued\": %d\n"
-            "  },\n  \"morphs\": {\n",
-            photo_esc, (double)g_apply.reticle_iou_before,
-            (double)g_apply.reticle_iou_after,
-            (double)g_apply.net_improvement_pct,
-            (double)g_reticula.mask_iou, (double)g_reticula.obs_covered_ratio,
-            g_reticula.shadow_rescued);
+            "    \"shadow_rescued\": %d",
+            photo_esc, source_type, reticle_iou_before, reticle_iou_after,
+            improvement_pct, mask_iou, coverage, shadow_rescued);
+    if (!strcmp(source_type, "vista_previa_sliders")) {
+        fprintf(f,
+                ",\n    \"preview_only\": true,\n"
+                "    \"preview_filter\": \"%s\",\n"
+                "    \"preview_changed_vs_model_base\": %d",
+                g_preview_only_measure ? "measure-*" : "todas",
+                photo_preview_changed_count());
+    }
+    fprintf(f, "\n  },\n  \"morphs\": {\n");
     int written = 0, first = 1;
     for (uint32_t i = 0; i < g_motor.n_keys; ++i) {
-        const char *name = g_motor.key_names ? (const char *)g_motor.key_names[i] : NULL;
+        const char *name = (const char *)g_motor.key_names[i];
         if (!name || !name[0] || !strcmp(name, "Basis")) continue;
-        float v = g_motor.key_values[i];
-        if (!isfinite(v)) continue;
+        float v = values[i];
+        if (only_changed && fabsf(v - g_motor_base_keys[i]) <= 1e-6f) continue;
         char name_esc[256];
         photo_json_escape(name, name_esc, sizeof(name_esc));
         fprintf(f, "%s    \"%s\": %.9g", first ? "" : ",\n", name_esc, (double)v);
@@ -1277,14 +1425,54 @@ static int photo_guardar_medicion_t3(App *a) {
         app_toast(a, "No hay cambios de morfos que guardar");
         return 0;
     }
+#ifdef TRAZO_TESTS
+    if (test_mode) {
+        printf("PROPOSAL_TEST_WRITTEN %s\n", path);
+        fflush(stdout);
+        return 1;
+    }
+#endif
     if (!plat_start_tool("trazo\\tools\\trazo_aplicar_medicion_c.py")) {
         app_toast(a, "Propuesta guardada, pero no se pudo iniciar el render en segundo plano");
         return 0;
     }
-    g_t3_saved_seq = g_apply_inf_seq;
-    snprintf(g_t3_saved_photo, sizeof(g_t3_saved_photo), "%s", g_apply_photo);
-    app_toast(a, "Medición enviada a T3; aplicar y render en segundo plano");
+    app_toast(a, !strcmp(source_type, "vista_previa_sliders")
+                     ? "Vista previa enviada a T3; aplicar y render en segundo plano"
+                     : "Medición enviada a T3; aplicar y render en segundo plano");
     return 1;
+}
+
+/* Convierte la medición aplicada en memoria en una propuesta persistente. */
+static int photo_guardar_medicion_t3(App *a) {
+    if (!g_apply_ready || !g_apply.applied) {
+        app_toast(a, "No hay una medición T3 aplicada que guardar");
+        return 0;
+    }
+    if (g_preview_ready && g_preview_dirty) {
+        app_toast(a, "Hay una vista previa de sliders sin promover; deshazla o promuévela antes de guardar la medición");
+        return 0;
+    }
+    int ok = photo_t3_guardar_propuesta(a, g_motor.key_values, "medicion_foto_c", 0);
+    if (ok) {
+        g_t3_saved_seq = g_apply_inf_seq;
+        snprintf(g_t3_saved_photo, sizeof(g_t3_saved_photo), "%s", g_apply_photo);
+    }
+    return ok;
+}
+
+/* Promoción explícita de la vista previa aislada. No copia valores a g_motor:
+ * escribe el JSON con los cambios frente al modelo base y lanza el mismo
+ * puente de estado/aplicación con respaldo que usa la medición de foto. */
+static int photo_guardar_vista_previa_t3(App *a) {
+    if (!g_preview_ready) {
+        app_toast(a, "La vista previa no está sincronizada con el modelo");
+        return 0;
+    }
+    if (photo_preview_changed_count() <= 0) {
+        app_toast(a, "La vista previa no tiene cambios que promover");
+        return 0;
+    }
+    return photo_t3_guardar_propuesta(a, g_preview_keys, "vista_previa_sliders", 1);
 }
 
 /* Aplica la propuesta Laplaciana (solo memoria), valida con retícula + medida
@@ -1314,7 +1502,7 @@ static int motor_ajuste_silueta_apply_app(App *a) {
     g_silueta_photo[0] = '\0';
 
     if (res.applied) {
-        (void)motor_pose_update_overlay(a);
+        (void)motor_pose_update_overlay(a, photo_preview_overlay_keys());
         if (motor_reticula_app(a)) {
             (void)motor_medida_app(a);
             (void)motor_inferencia_app(a);
@@ -1329,7 +1517,7 @@ static int motor_ajuste_silueta_apply_app(App *a) {
             res.applied = 0;
             res.rolled_back = 1;
             snprintf(res.reason, sizeof(res.reason), "rollback_reticula_app_fallida");
-            (void)motor_pose_update_overlay(a);
+            (void)motor_pose_update_overlay(a, photo_preview_overlay_keys());
         }
     }
     free(prop_off);
@@ -1427,6 +1615,141 @@ static void draw_medida_triangulos_c(App *a, float ox, float oy, float dw, float
         tri[5] = oy + o->oy[2] * ih * dh;
         ui_polyline(u, tri, 4, 1.2f, col);
     }
+}
+
+/* Panel de edición paramétrica de la vista previa. No usa variables globales
+ * del layout: se inserta en el flujo desplazable del panel lateral. */
+static void photo_preview_panel(App *a, float x, float *yp, float w) {
+    Ui *u = &a->ui;
+    float y = *yp;
+    wg_section(u, x, y, w, "VISTA PREVIA DE MORFOS (NO APLICA)");
+    y += 22;
+    if (!g_motor_ready || !g_motor.key_names || !g_motor.key_values) {
+        y += ui_text_wrap(u, ui_rect(x, y, w, 48), 9.0f, FONT_REGULAR, C_DIM, 1.4f,
+            "Mide la foto para cargar el modelo T3. La vista previa se habilita cuando "
+            "existe una pose T3 en memoria.");
+        *yp = y;
+        return;
+    }
+    if (!g_preview_ready) (void)photo_preview_sync_from_motor();
+    if (!g_preview_ready) {
+        char msg[220];
+        snprintf(msg, sizeof(msg),
+                 "No se pudo preparar la vista previa: el modelo tiene %u claves y el "
+                 "búfer admite %d, o contiene un valor no finito.",
+                 (unsigned)g_motor.n_keys, PHOTO_MAX_PREVIEW_KEYS);
+        y += ui_text_wrap(u, ui_rect(x, y, w, 52), 9.0f, FONT_REGULAR, C_WARN, 1.4f, msg);
+        *yp = y;
+        return;
+    }
+
+    char msg[260];
+    snprintf(msg, sizeof(msg),
+             "Vista previa aislada: %u claves (Basis fija en 0). No cambia g_motor.key_values "
+             "ni la retícula observada.",
+             (unsigned)g_motor.n_keys);
+    y += ui_text_wrap(u, ui_rect(x, y, w, 42), 9.0f, FONT_REGULAR, C_MUTED, 1.4f, msg);
+    y += ui_text_wrap(u, ui_rect(x, y, w, 56), 8.8f, FONT_REGULAR, C_WARN, 1.4f,
+        "Mueve un slider para ver la malla T3 de esta vista previa. Mientras haya cambios "
+        "sin promover, «Aplicar propuesta» y «Guardar en T3» quedan bloqueados.");
+    y += 6;
+
+    float bw = (w - 8.0f) * 0.5f;
+    if (ui_button(u, ui_rect(x, y, bw, 32), UI_ID,
+                  g_preview_only_measure ? "Filtro: measure-*" : "Filtro: todas",
+                  BTN_SOFT)) {
+        g_preview_only_measure = !g_preview_only_measure;
+        g_preview_page = 0;
+        g_preview_msg[0] = '\0';
+        g_preview_msg_kind = 0;
+    }
+    if (ui_button(u, ui_rect(x + bw + 8.0f, y, bw, 32), UI_ID,
+                  "Deshacer cambios", BTN_SOFT)) {
+        photo_preview_restore_undo();
+        (void)motor_pose_update_overlay(a, g_preview_keys);
+    }
+    y += 40;
+
+    int total = photo_preview_count_keys();
+    int pages = (total + PHOTO_PREVIEW_ROWS - 1) / PHOTO_PREVIEW_ROWS;
+    if (pages < 1) pages = 1;
+    if (g_preview_page >= pages) g_preview_page = pages - 1;
+    if (g_preview_page < 0) g_preview_page = 0;
+    if (ui_button(u, ui_rect(x, y, bw, 32), UI_ID, "Anterior", BTN_GHOST) &&
+        g_preview_page > 0)
+        g_preview_page--;
+    if (ui_button(u, ui_rect(x + bw + 8.0f, y, bw, 32), UI_ID, "Siguiente", BTN_GHOST) &&
+        g_preview_page + 1 < pages)
+        g_preview_page++;
+    y += 36;
+    snprintf(msg, sizeof(msg), "%d claves visibles · página %d/%d · filtro %s · %s",
+             total, g_preview_page + 1, pages,
+             g_preview_only_measure ? "measure-*" : "todas",
+             g_preview_dirty ? "con cambios sin promover" : "sin cambios locales");
+    y += ui_text_wrap(u, ui_rect(x, y, w, 20), 8.5f, FONT_REGULAR, C_DIM, 1.4f, msg);
+    y += 4;
+
+    int start = g_preview_page * PHOTO_PREVIEW_ROWS;
+    int eligible = 0, drawn = 0;
+    for (uint32_t k = 0; k < g_motor.n_keys && k < PHOTO_MAX_PREVIEW_KEYS; ++k) {
+        const char *kname = photo_preview_key_name(k);
+        if (!photo_preview_key_allowed(kname)) continue;
+        if (eligible++ < start) continue;
+        if (drawn >= PHOTO_PREVIEW_ROWS) break;
+        char label[64];
+        if (strlen(kname) > 34)
+            snprintf(label, sizeof(label), "%.31s...", kname);
+        else
+            snprintf(label, sizeof(label), "%s", kname);
+        float lo = g_preview_only_measure ? 0.0f : -3.0f;
+        float hi = g_preview_only_measure ? 1.0f : 3.0f;
+        if (wg_slider(u, ui_rect(x, y, w, 36), 24000 + (int)k, label,
+                      &g_preview_keys[k], lo, hi, "%.3f", 0.001f)) {
+            g_preview_dirty = 1;
+            snprintf(g_preview_msg, sizeof(g_preview_msg),
+                     "Vista previa local: %s = %.3f", kname, (double)g_preview_keys[k]);
+            g_preview_msg_kind = 2;
+            (void)motor_pose_update_overlay(a, g_preview_keys);
+        }
+        y += 38;
+        drawn++;
+    }
+    if (drawn == 0) {
+        y += ui_text_wrap(u, ui_rect(x, y, w, 24), 9.0f, FONT_REGULAR, C_DIM, 1.4f,
+                          "No hay claves para el filtro actual.");
+        y += 4;
+    }
+
+    int changes = photo_preview_changed_count();
+    snprintf(msg, sizeof(msg),
+             "%d claves cambiadas frente al modelo base. La promoción escribe la propuesta "
+             "y lanza aplicar/render con respaldo; no copia a g_motor.",
+             changes);
+    y += ui_text_wrap(u, ui_rect(x, y, w, 44), 8.8f, FONT_REGULAR,
+                      changes > 0 ? C_MUTED : C_DIM, 1.4f, msg);
+    y += 6;
+    if (ui_button(u, ui_rect(x, y, w, 38), UI_ID,
+                  "Promover a propuesta y aplicar", changes > 0 ? BTN_PRIMARY : BTN_SOFT)) {
+        if (changes <= 0) {
+            snprintf(g_preview_msg, sizeof(g_preview_msg),
+                     "No hay cambios que promover");
+            g_preview_msg_kind = 2;
+        } else if (photo_guardar_vista_previa_t3(a)) {
+            snprintf(g_preview_msg, sizeof(g_preview_msg),
+                     "Vista previa encolada al flujo de aplicar; es una propuesta, no T3 aprobado");
+            g_preview_msg_kind = 1;
+        } else {
+            g_preview_msg_kind = 2;
+        }
+    }
+    y += 46;
+    if (g_preview_msg[0]) {
+        uint32_t col = g_preview_msg_kind == 1 ? C_GOOD :
+                       (g_preview_msg_kind == 2 ? C_ACCENT : C_MUTED);
+        y += ui_text_wrap(u, ui_rect(x, y, w, 36), 8.8f, FONT_REGULAR, col, 1.4f,
+                          g_preview_msg);
+    }
+    *yp = y;
 }
 
 static void photo_panel_flow(App *a, UiRect c) {
@@ -1693,9 +2016,14 @@ static void photo_panel_flow(App *a, UiRect c) {
     y += 42;
     if (g_photo_advanced) {
         y += ui_text_wrap(u, ui_rect(x, y, w, 44), 9.0f, FONT_REGULAR, C_DIM, 1.4f,
-            "Investigación y método anterior. No hace falta para el flujo principal; "
-            "alguna de estas rutas sigue usando Python.");
+            "Vista previa de morfos, investigación y método anterior. No hace falta para "
+            "el flujo principal; alguna de estas rutas sigue usando Python.");
         y += 10;
+
+        if (pose_done) {
+            photo_preview_panel(a, x, &y, w);
+            y += 10;
+        }
 
         if (ui_button(u, ui_rect(x, y, w, 36), UI_ID, "Usar foto de ejemplo", BTN_SOFT)) {
             if (photo_choose_demo(a)) {
@@ -1971,9 +2299,14 @@ void scr_photo(App *a) {
             label_y += 16;
         }
         if (g_pose_on) {
-            ui_text(u, art.x + 12, label_y, 10.5f, FONT_SEMIBOLD, C_TEXT,
-                    "T3 alineado (%s): error medio %.2f px · máximo %.2f px",
-                    g_pose_is_3d ? "3D" : "2D", g_pose_rms, g_pose_max);
+            if (g_preview_ready && g_preview_dirty)
+                ui_text(u, art.x + 12, label_y, 10.5f, FONT_SEMIBOLD, C_ACCENT,
+                        "T3 vista previa (no aplicada): error medio %.2f px · máximo %.2f px",
+                        g_pose_rms, g_pose_max);
+            else
+                ui_text(u, art.x + 12, label_y, 10.5f, FONT_SEMIBOLD, C_TEXT,
+                        "T3 alineado (%s): error medio %.2f px · máximo %.2f px",
+                        g_pose_is_3d ? "3D" : "2D", g_pose_rms, g_pose_max);
             label_y += 16;
         }
         if (g_rc_on) {
@@ -2046,6 +2379,45 @@ void scr_photo(App *a) {
     }
     photo_panel_flow(a, panel);
 }
+
+/* Sonda de solo lectura para builds de prueba: no modifica estado. */
+#ifdef TRAZO_TESTS
+static uint64_t photo_test_fnv(uint64_t h, const void *p, size_t n) {
+    const unsigned char *b = (const unsigned char *)p;
+    for (size_t i = 0; i < n; ++i) {
+        h ^= (uint64_t)b[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+void scr_photo_preview_test_hashes(uint64_t *motor_hash, uint64_t *ret_hash,
+                                   uint64_t *prev_hash, int *ready, int *dirty,
+                                   int *changed) {
+    uint64_t mh = 1469598103934665603ULL;
+    uint64_t rh = 1469598103934665603ULL;
+    uint64_t ph = 1469598103934665603ULL;
+    if (g_motor.key_values && g_motor.n_keys > 0)
+        mh = photo_test_fnv(mh, g_motor.key_values,
+                            (size_t)g_motor.n_keys * sizeof(float));
+    if (g_rc_ready && g_reticula.obs_vx && g_reticula.obs_vy) {
+        rh = photo_test_fnv(rh, &g_reticula.n_obs_verts, sizeof(int));
+        rh = photo_test_fnv(rh, g_reticula.obs_vx,
+                            (size_t)g_reticula.n_obs_verts * sizeof(float));
+        rh = photo_test_fnv(rh, g_reticula.obs_vy,
+                            (size_t)g_reticula.n_obs_verts * sizeof(float));
+    }
+    if (g_preview_ready)
+        ph = photo_test_fnv(ph, g_preview_keys,
+                            (size_t)g_motor.n_keys * sizeof(float));
+    if (motor_hash) *motor_hash = mh;
+    if (ret_hash) *ret_hash = rh;
+    if (prev_hash) *prev_hash = ph;
+    if (ready) *ready = g_preview_ready;
+    if (dirty) *dirty = g_preview_dirty;
+    if (changed) *changed = photo_preview_changed_count();
+}
+#endif
 
 /* Diagnóstico del estado final IoU ~0.760: desglose de área B/T3 por bandas
  * de y y sensibilidad jac_rms de las 96 claves del .bin. Solo lectura:

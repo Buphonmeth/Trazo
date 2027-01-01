@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Guarda en el estado T3 una medición aplicada por el motor C de la foto.
+"""Guarda en el estado T3 una propuesta aplicada por el motor C de la foto o
+por la vista previa de sliders.
 
 Lee `MEDICION_FOTO_T3_PROPUESTA.json` (morfos absolutos ya aplicados en memoria),
 actualiza solo esas claves del estado editable, respalda el estado anterior y
 lanza el aplicador/render existente sobre una copia candidata. No toca el T3
 base ni valida R1-R6/R7. Con `--no-apply` solo escribe el estado indicado; se
 usa para verificar el puente en staging sin tocar el estado canónico.
+
+El origen se distingue por `source.type`: `medicion_foto_c` conserva el flujo de
+medición y `vista_previa_sliders` se registra como vista previa de sliders, sin
+presentarla como medición de foto. En ambos casos el estado solo cambia cuando
+se ejecuta este puente con respaldo.
 """
 from __future__ import annotations
 
@@ -153,6 +159,10 @@ def main() -> int:
         old_morphs = old_state.get("morphs")
         if not isinstance(old_morphs, dict):
             old_morphs = {}
+        source = prop.get("source")
+        if not isinstance(source, dict):
+            source = {}
+        is_preview = source.get("type") == "vista_previa_sliders"
         changed_keys = sorted(
             k
             for k, v in clean.items()
@@ -162,27 +172,46 @@ def main() -> int:
         merged = dict(old_morphs)
         merged.update(clean)
         new_state["schema"] = old_state.get("schema", "trazo.t3_rgb_v2.editor_tamano/1")
-        new_state["mode"] = "personalizado_medido_foto"
+        new_state["mode"] = "personalizado_vista_previa" if is_preview else "personalizado_medido_foto"
         new_state["applied_to_mesh"] = False
         new_state["saved_at_utc"] = now()
         new_state["morphs"] = merged
-        new_state["note"] = (
-            "Valores T3 actualizados desde la medición de foto C; las claves no "
-            "propuestas y el resto del estado se conservan. Aplicar sobre una "
-            "copia candidata; no es T3 aprobado."
-        )
-        new_state["medicion_foto_c"] = {
-            "schema": prop.get("schema"),
-            "proposal": rel(proposal_path),
-            "proposal_sha256": sha(proposal_path),
-            "photo": prop.get("photo", ""),
-            "model": prop.get("model", ""),
-            "source": prop.get("source", {}),
-            "morphs_incluidos": sorted(clean),
-            "morphs_cambiados": changed_keys,
-            "aplicado_al_estado": now(),
-            "puente": "tools/trazo_aplicar_medicion_c.py",
-        }
+        if is_preview:
+            new_state["note"] = (
+                "Valores T3 actualizados desde la vista previa de sliders; no es una "
+                "medición de foto ni validación anatómica. Las claves no propuestas y el "
+                "resto del estado se conservan. Aplicar sobre una copia candidata; no es T3 aprobado."
+            )
+            new_state["vista_previa_morfos"] = {
+                "schema": prop.get("schema"),
+                "proposal": rel(proposal_path),
+                "proposal_sha256": sha(proposal_path),
+                "photo": prop.get("photo", ""),
+                "model": prop.get("model", ""),
+                "source": source,
+                "morphs_incluidos": sorted(clean),
+                "morphs_cambiados": changed_keys,
+                "aplicado_al_estado": now(),
+                "puente": "tools/trazo_aplicar_medicion_c.py",
+            }
+        else:
+            new_state["note"] = (
+                "Valores T3 actualizados desde la medición de foto C; las claves no "
+                "propuestas y el resto del estado se conservan. Aplicar sobre una "
+                "copia candidata; no es T3 aprobado."
+            )
+            new_state["medicion_foto_c"] = {
+                "schema": prop.get("schema"),
+                "proposal": rel(proposal_path),
+                "proposal_sha256": sha(proposal_path),
+                "photo": prop.get("photo", ""),
+                "model": prop.get("model", ""),
+                "source": source,
+                "morphs_incluidos": sorted(clean),
+                "morphs_cambiados": changed_keys,
+                "aplicado_al_estado": now(),
+                "puente": "tools/trazo_aplicar_medicion_c.py",
+            }
         if state_out == state_in:
             backup_dir.mkdir(parents=True, exist_ok=True)
             stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -200,6 +229,8 @@ def main() -> int:
                 "state_before_sha256": before_sha,
                 "state_after_sha256": after_sha,
                 "photo": prop.get("photo", ""),
+                "origin": "vista_previa_sliders" if is_preview else "medicion_foto_c",
+                "state_mode": new_state.get("mode", ""),
                 "morphs_incluidos": sorted(clean),
                 "morphs_incluidos_count": len(clean),
                 "morphs_cambiados_vs_estado_anterior": changed_keys,
