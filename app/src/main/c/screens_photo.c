@@ -59,6 +59,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#endif
 
 #include "palette.h"
 #include "figure.h"
@@ -82,6 +87,10 @@ static const char *joint_names[PH_COUNT] = {
     "cabeza", "barbilla", "cuello", "hombro izq", "hombro der", "codo izq",
     "codo der", "muñeca izq", "muñeca der", "cadera izq", "cadera der",
     "rodilla izq", "rodilla der", "tobillo izq", "tobillo der"};
+
+/* Diagnóstico de solo lectura del ajuste de pose (se implementa al final del
+ * archivo, después de photo_json_escape). */
+static void photo_write_pose_diag(App *a);
 
 static int path_equals(const char *a, const char *b) {
     while (*a && *b) {
@@ -825,6 +834,7 @@ static int motor_pose_app(App *a) {
         ? motor_t3_pose_fit_3d(&g_motor, &g_pose, obs)
         : motor_t3_pose_fit(&g_motor, &g_pose, obs);
     if (!fit_ok) { app_toast(a, "No se pudo ajustar pose y cámara"); return 0; }
+    photo_write_pose_diag(a);
 
     if (!motor_pose_update_overlay(a, photo_preview_overlay_keys())) {
         app_toast(a, "No se pudo evaluar el cuerpo en C");
@@ -1310,6 +1320,109 @@ static void photo_json_escape(const char *in, char *out, size_t cap) {
         }
     }
     out[n] = 0;
+}
+
+/* Escribe el resultado del último ajuste de pose, aceptado o rechazado, sin
+ * modificar el motor, la pose, los umbrales ni el estado de la app. */
+static void photo_write_pose_diag(App *a) {
+    if (!a || !a->ref.img.rgba || a->ref.img.w <= 0 || a->ref.img.h <= 0) return;
+    const PhotoRef *p = &a->ref;
+    char dir[1024];
+    snprintf(dir, sizeof(dir),
+             "%s\\..\\docs\\references\\motor_proporciones\\t3_rgb_v2\\"
+             "pose_diag_R1",
+             plat_exe_dir());
+#ifdef _WIN32
+    (void)_mkdir(dir);
+#else
+    (void)mkdir(dir, 0755);
+#endif
+    char path[1400];
+    snprintf(path, sizeof(path), "%s\\POSE_DIAGNOSTICO.json", dir);
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        plat_log("pose diag: no se pudo escribir %s", path);
+        return;
+    }
+
+    char photo_esc[2048];
+    char reason_esc[512];
+    photo_json_escape(p->path, photo_esc, sizeof(photo_esc));
+    photo_json_escape(g_pose.reject_reason, reason_esc, sizeof(reason_esc));
+
+    float W = (float)p->img.w, H = (float)p->img.h;
+    float neck_x = p->joint[PH_NECK][0] * W;
+    float neck_y = p->joint[PH_NECK][1] * H;
+    float hip_obs_x = 0.5f * (p->joint[PH_HIP_L][0] + p->joint[PH_HIP_R][0]) * W;
+    float hip_obs_y = 0.5f * (p->joint[PH_HIP_L][1] + p->joint[PH_HIP_R][1]) * H;
+    float torso_observed = hypotf(neck_x - hip_obs_x, neck_y - hip_obs_y);
+
+    float neck_px = 0.0f, neck_py = 0.0f, hip_px = 0.0f, hip_py = 0.0f;
+    motor_t3_pose_project(&g_pose, g_pose.joints[PH_NECK][0],
+                          g_pose.joints[PH_NECK][1], g_pose.joints[PH_NECK][2],
+                          &neck_px, &neck_py);
+    motor_t3_pose_project(
+        &g_pose,
+        0.5f * (g_pose.joints[PH_HIP_L][0] + g_pose.joints[PH_HIP_R][0]),
+        0.5f * (g_pose.joints[PH_HIP_L][1] + g_pose.joints[PH_HIP_R][1]),
+        0.5f * (g_pose.joints[PH_HIP_L][2] + g_pose.joints[PH_HIP_R][2]),
+        &hip_px, &hip_py);
+    float torso_model = hypotf(neck_px - hip_px, neck_py - hip_py);
+
+    fprintf(f,
+            "{\n"
+            "  \"schema\": \"trazo.pose_diag/1\",\n"
+            "  \"photo\": \"%s\",\n"
+            "  \"route\": \"%s\",\n"
+            "  \"image\": {\"w\": %d, \"h\": %d},\n"
+            "  \"pose\": {\n"
+            "    \"ok\": %d,\n"
+            "    \"quality\": %.6f,\n"
+            "    \"rms_px\": %.6f,\n"
+            "    \"max_px\": %.6f,\n"
+            "    \"depth_ambiguity\": %.6f,\n"
+            "    \"cam_3d\": %d,\n"
+            "    \"reject_reason\": \"%s\"\n"
+            "  },\n"
+            "  \"thresholds\": {\n"
+            "    \"max_rms_2d_px\": %.1f,\n"
+            "    \"max_rms_3d_px\": %.1f,\n"
+            "    \"min_torso_px\": %.1f,\n"
+            "    \"max_depth_tilt\": %.2f\n"
+            "  },\n"
+            "  \"torso_observed_px\": %.6f,\n"
+            "  \"torso_model_px\": %.6f,\n"
+            "  \"torso_over_image_h\": %.6f,\n"
+            "  \"rms_over_torso\": %.6f,\n"
+            "  \"joints\": [\n",
+            photo_esc, g_pose.cam_3d ? "3d" : "2d", p->img.w, p->img.h,
+            g_pose.ok, (double)g_pose.quality, (double)g_pose.rms_px,
+            (double)g_pose.max_px, (double)g_pose.depth_ambiguity, g_pose.cam_3d,
+            reason_esc, (double)MOTOR_T3_MAX_RMS_2D_PX,
+            (double)MOTOR_T3_MAX_RMS_3D_PX, (double)MOTOR_T3_MIN_TORSO_PX,
+            (double)MOTOR_T3_MAX_DEPTH_TILT, (double)torso_observed,
+            (double)torso_model,
+            H > 0.0f ? (double)(torso_observed / H) : 0.0,
+            torso_observed > 0.0f
+                ? (double)(g_pose.rms_px / torso_observed)
+                : 0.0);
+
+    for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
+        float px = 0.0f, py = 0.0f;
+        motor_t3_pose_project(&g_pose, g_pose.joints[j][0], g_pose.joints[j][1],
+                              g_pose.joints[j][2], &px, &py);
+        fprintf(f,
+                "    {\"index\": %d, \"name\": \"%s\", "
+                "\"observed_x\": %.6f, \"observed_y\": %.6f, "
+                "\"projected_x\": %.6f, \"projected_y\": %.6f, "
+                "\"err_px\": %.6f, \"confidence\": %.6f}%s\n",
+                j, joint_names[j], (double)(p->joint[j][0] * W),
+                (double)(p->joint[j][1] * H), (double)px, (double)py,
+                (double)g_pose.reproj_px[j], (double)g_pose.joint_conf[j],
+                j + 1 < MOTOR_T3_NJOINTS ? "," : "");
+    }
+    fprintf(f, "  ]\n}\n");
+    if (fclose(f) != 0) plat_log("pose diag: no se pudo cerrar %s", path);
 }
 
 /* Escribe una propuesta para el flujo de archivos. values puede ser la
