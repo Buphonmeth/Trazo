@@ -4,11 +4,13 @@
  *
  * Carga el binario compacto generado por tools/trazo_registro_reticula_bin.py
  * desde la anotación actual del candidato: 13.380 nodos TV… con mundo/px/depth,
- * 17 secciones, 40.134 aristas y 26.756 triángulos. La versión 2 añade por nodo
- * su normal exterior, dirección principal, banderas de orientación y el índice
- * del vértice kept del T3 al que queda anclado. Verifica las posiciones contra
- * el .bin y puede evaluar los nodos con la pose y los morphs del modelo, de modo
- * que la retícula se mueve exactamente con sus vértices. Aplica las secciones
+ * 17 secciones, 40.134 aristas y 26.756 triángulos. La versión 3 añade por nodo
+ * su normal exterior, la máscara de bits `view_mask` y el índice del vértice
+ * kept del T3 al que queda anclado. Guarda también `tri_view_mask` por
+ * triángulo. No hay una dirección principal excluyente: un punto de transición
+ * puede tener varias banderas. Verifica las posiciones contra el .bin y puede
+ * evaluar los nodos con la pose y los morphs del modelo, de modo que la retícula
+ * se mueve exactamente con sus vértices. Aplica las secciones
  * anotadas a los pares de MotorReticula (la inferencia de morfos usa
  * p->section_t3) y calcula las medidas geométricas R1–R6 de la retícula.
  *
@@ -24,31 +26,32 @@
 #include "motor_reticula.h"
 
 #define MREG_MAGIC "TRZREG1"
-#define MREG_VERSION 2
+#define MREG_VERSION 3
 #define MREG_HEADER_BYTES 292
 #define MREG_SECTIONS 17
-#define MREG_DIRECTIONS 6
-#define MREG_DIR_THRESHOLD 0.35f
+#define MREG_VIEWS 6
+#define MREG_VIEW_THRESHOLD 0.35f
 #define MREG_TOL_GEOM_M 0.0005f
 
-/* Direcciones del modelo (no de la vista): -Y frontal, +Y trasero, +Z superior,
- * -Z inferior, -X lateral izquierdo de la vista frontal, +X lateral derecho. */
+/* Máscara de bits de la retícula. El frente de T3 es -Y, de modo que
+ * n_depth = -n_y. El lado se decide por la x del vértice/centroide:
+ * -X = lateral izquierdo de la imagen frontal, +X = lateral derecho. */
 enum {
-    MREG_DIR_FRONT = 1u << 0,
-    MREG_DIR_BACK  = 1u << 1,
-    MREG_DIR_UP    = 1u << 2,
-    MREG_DIR_DOWN  = 1u << 3,
-    MREG_DIR_LEFT  = 1u << 4,
-    MREG_DIR_RIGHT = 1u << 5
+    RET_FRONT  = 1u << 0,
+    RET_BACK   = 1u << 1,
+    RET_TOP    = 1u << 2,
+    RET_BOTTOM = 1u << 3,
+    RET_LEFT   = 1u << 4,
+    RET_RIGHT  = 1u << 5
 };
 
 enum {
-    MREG_PRIMARY_FRONT = 0,
-    MREG_PRIMARY_BACK,
-    MREG_PRIMARY_UP,
-    MREG_PRIMARY_DOWN,
-    MREG_PRIMARY_LEFT,
-    MREG_PRIMARY_RIGHT
+    MREG_VIEW_FRONT = 0,
+    MREG_VIEW_BACK,
+    MREG_VIEW_TOP,
+    MREG_VIEW_BOTTOM,
+    MREG_VIEW_LEFT,
+    MREG_VIEW_RIGHT
 };
 
 typedef struct MotorRegistroReticula {
@@ -62,12 +65,12 @@ typedef struct MotorRegistroReticula {
     float *world;        /* [n_nodes*3] xyz mundo (m) */
     float *ref;          /* [n_nodes*3] px, py, depth_camera */
     uint8_t *section;    /* [n_nodes] 0..16 */
-    uint8_t *primary;    /* [n_nodes] dirección dominante 0..5 */
-    uint8_t *direction;  /* [n_nodes] máscara MREG_DIR_* */
+    uint8_t *view_mask;  /* [n_nodes] máscara RET_* (puede tener varias) */
     float *normal;       /* [n_nodes*3] normal exterior en mundo de reposo */
     uint32_t *anchor;    /* [n_nodes] índice de vértice kept del T3 */
     uint32_t *edges;     /* [n_edges*2] */
     uint32_t *tris;      /* [n_tris*3] */
+    uint8_t *tri_view_mask; /* [n_tris] máscara RET_* por triángulo */
 } MotorRegistroReticula;
 
 typedef struct MotorRegistroMedidas {
@@ -94,15 +97,17 @@ typedef struct MotorRegistroMedidas {
     int r6_cleft_center_nodes;
     int r6_cleft_side_nodes;
     int n_section_nodes[MREG_SECTIONS];
-    int n_primary[MREG_DIRECTIONS];
-    int n_direction_flags[MREG_DIRECTIONS];
+    int n_view_nodes[MREG_VIEWS];
+    int n_view_tris[MREG_VIEWS];
+    int n_multi_view_nodes;
+    int n_multi_view_tris;
     int n_anchored_nodes;
 } MotorRegistroMedidas;
 
 int motor_registro_reticula_load(MotorRegistroReticula *reg, const char *path);
 void motor_registro_reticula_free(MotorRegistroReticula *reg);
-const char *motor_registro_reticula_dir_code(int dir);
-const char *motor_registro_reticula_dir_label_es(int dir);
+const char *motor_registro_reticula_view_code(int view);
+const char *motor_registro_reticula_view_label_es(int view);
 /** Verifica n_kept, anclas únicas y posiciones mundo contra motor_t3_eval_kept. */
 int motor_registro_reticula_verificar_modelo(const MotorRegistroReticula *reg,
                                              const MotorT3 *m, float *out_max_err_m);

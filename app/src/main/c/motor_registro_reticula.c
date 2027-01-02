@@ -47,22 +47,22 @@ static void mkdir_parent(const char *path) {
 void motor_registro_reticula_free(MotorRegistroReticula *reg) {
     if (!reg) return;
     free(reg->world); free(reg->ref); free(reg->section);
-    free(reg->primary); free(reg->direction); free(reg->normal); free(reg->anchor);
-    free(reg->edges); free(reg->tris);
+    free(reg->view_mask); free(reg->normal); free(reg->anchor);
+    free(reg->edges); free(reg->tris); free(reg->tri_view_mask);
     memset(reg, 0, sizeof(*reg));
 }
 
-const char *motor_registro_reticula_dir_code(int dir) {
-    static const char *codes[MREG_DIRECTIONS] = {
-        "FRONT", "BACK", "UP", "DOWN", "LEFT", "RIGHT"};
-    return dir >= 0 && dir < MREG_DIRECTIONS ? codes[dir] : "NONE";
+const char *motor_registro_reticula_view_code(int view) {
+    static const char *codes[MREG_VIEWS] = {
+        "FRONT", "BACK", "TOP", "BOTTOM", "LEFT", "RIGHT"};
+    return view >= 0 && view < MREG_VIEWS ? codes[view] : "NONE";
 }
 
-const char *motor_registro_reticula_dir_label_es(int dir) {
-    static const char *labels[MREG_DIRECTIONS] = {
+const char *motor_registro_reticula_view_label_es(int view) {
+    static const char *labels[MREG_VIEWS] = {
         "frontal", "trasero", "superior", "inferior",
         "lateral izquierdo", "lateral derecho"};
-    return dir >= 0 && dir < MREG_DIRECTIONS ? labels[dir] : "sin direccion";
+    return view >= 0 && view < MREG_VIEWS ? labels[view] : "sin direccion";
 }
 
 int motor_registro_reticula_load(MotorRegistroReticula *reg, const char *path) {
@@ -86,30 +86,29 @@ int motor_registro_reticula_load(MotorRegistroReticula *reg, const char *path) {
     reg->world = (float *)malloc(n * 3 * sizeof(float));
     reg->ref = (float *)malloc(n * 3 * sizeof(float));
     reg->section = (uint8_t *)malloc(n * sizeof(uint8_t));
-    reg->primary = (uint8_t *)malloc(n * sizeof(uint8_t));
-    reg->direction = (uint8_t *)malloc(n * sizeof(uint8_t));
+    reg->view_mask = (uint8_t *)malloc(n * sizeof(uint8_t));
     reg->normal = (float *)malloc(n * 3 * sizeof(float));
     reg->anchor = (uint32_t *)malloc(n * sizeof(uint32_t));
     reg->edges = (uint32_t *)malloc(ne * 2 * sizeof(uint32_t));
     reg->tris = (uint32_t *)malloc(nt * 3 * sizeof(uint32_t));
-    if (!reg->world || !reg->ref || !reg->section || !reg->primary || !reg->direction ||
-        !reg->normal || !reg->anchor || !reg->edges || !reg->tris) goto done;
+    reg->tri_view_mask = (uint8_t *)malloc(nt * sizeof(uint8_t));
+    if (!reg->world || !reg->ref || !reg->section || !reg->view_mask || !reg->normal ||
+        !reg->anchor || !reg->edges || !reg->tris || !reg->tri_view_mask) goto done;
     if (fread(reg->world, sizeof(float), n * 3, f) != n * 3) goto done;
     if (fread(reg->ref, sizeof(float), n * 3, f) != n * 3) goto done;
     if (fread(reg->section, 1, n, f) != n) goto done;
-    if (fread(reg->primary, 1, n, f) != n) goto done;
-    if (fread(reg->direction, 1, n, f) != n) goto done;
+    if (fread(reg->view_mask, 1, n, f) != n) goto done;
     if (fread(reg->normal, sizeof(float), n * 3, f) != n * 3) goto done;
     if (fread(reg->anchor, sizeof(uint32_t), n, f) != n) goto done;
     if (fread(reg->edges, sizeof(uint32_t), ne * 2, f) != ne * 2) goto done;
     if (fread(reg->tris, sizeof(uint32_t), nt * 3, f) != nt * 3) goto done;
+    if (fread(reg->tri_view_mask, 1, nt, f) != nt) goto done;
     uint8_t *seen_anchor = (uint8_t *)calloc(n, 1);
     if (!seen_anchor) goto done;
     int labels_ok = 1;
     for (size_t i = 0; i < n; ++i) {
         if (reg->section[i] >= MREG_SECTIONS) { labels_ok = 0; break; }
-        if (reg->primary[i] >= MREG_DIRECTIONS) { labels_ok = 0; break; }
-        if (reg->direction[i] == 0 || (reg->direction[i] & ~0x3Fu) != 0) { labels_ok = 0; break; }
+        if (reg->view_mask[i] == 0 || (reg->view_mask[i] & ~0x3Fu) != 0) { labels_ok = 0; break; }
         if (reg->anchor[i] >= reg->n_nodes || seen_anchor[reg->anchor[i]]) { labels_ok = 0; break; }
         seen_anchor[reg->anchor[i]] = 1;
         double nx = reg->normal[i * 3 + 0], ny = reg->normal[i * 3 + 1];
@@ -123,6 +122,8 @@ int motor_registro_reticula_load(MotorRegistroReticula *reg, const char *path) {
         if (reg->edges[i] >= reg->n_nodes) goto done;
     for (size_t i = 0; i < nt * 3; ++i)
         if (reg->tris[i] >= reg->n_nodes) goto done;
+    for (size_t i = 0; i < nt; ++i)
+        if (reg->tri_view_mask[i] == 0 || (reg->tri_view_mask[i] & ~0x3Fu) != 0) goto done;
     reg->loaded = 1;
     ok = 1;
 done:
@@ -216,11 +217,16 @@ int motor_registro_reticula_medidas(const MotorRegistroReticula *reg,
     out->n_tris = (int)reg->n_tris; out->n_sections = (int)reg->n_sections;
     for (uint32_t i = 0; i < reg->n_nodes; ++i) {
         if (reg->section[i] < MREG_SECTIONS) out->n_section_nodes[reg->section[i]]++;
-        if (reg->primary[i] < MREG_DIRECTIONS) out->n_primary[reg->primary[i]]++;
-        for (int d = 0; d < MREG_DIRECTIONS; ++d)
-            if (reg->direction[i] & (1u << d)) out->n_direction_flags[d]++;
+        for (int d = 0; d < MREG_VIEWS; ++d)
+            if (reg->view_mask[i] & (1u << d)) out->n_view_nodes[d]++;
+        if ((reg->view_mask[i] & (reg->view_mask[i] - 1u)) != 0) out->n_multi_view_nodes++;
         out->n_anchored_nodes++;
     }
+    for (uint32_t t = 0; t < reg->n_tris; ++t)
+        for (int d = 0; d < MREG_VIEWS; ++d)
+            if (reg->tri_view_mask[t] & (1u << d)) out->n_view_tris[d]++;
+    for (uint32_t t = 0; t < reg->n_tris; ++t)
+        if ((reg->tri_view_mask[t] & (reg->tri_view_mask[t] - 1u)) != 0) out->n_multi_view_tris++;
     SecBox pecho, cadera, muslo_l, muslo_r, pant_l, pant_r, cintura;
     if (!bbox_section(reg, SEC_PECHO, &pecho) || !bbox_section(reg, SEC_CADERA, &cadera) ||
         !bbox_section(reg, SEC_CINTURA, &cintura) || !bbox_section(reg, SEC_MUSLO_L, &muslo_l) ||
@@ -304,7 +310,7 @@ int motor_registro_reticula_write_json(const MotorRegistroReticula *reg,
         "  \"source\": {\"candidate_sha256\": \"%s\", \"motor_bin_sha256\": \"%s\", \"npz_sha256\": \"%s\", \"annotation_json_sha256\": \"%s\"},\n"
         "  \"registry_version\": %u,\n"
         "  \"counts\": {\"nodes\": %u, \"edges\": %u, \"triangles\": %u, \"sections\": %u, \"section_overrides\": %d},\n"
-        "  \"orientation\": {\"primary_counts\": {\"front\": %d, \"back\": %d, \"up\": %d, \"down\": %d, \"left\": %d, \"right\": %d}, \"flag_counts\": {\"front\": %d, \"back\": %d, \"up\": %d, \"down\": %d, \"left\": %d, \"right\": %d}, \"anchors\": {\"nodes\": %d, \"kind\": \"t3_kept_vertex_index\"}, \"normal_threshold\": %.2f},\n"
+        "  \"views\": {\"mask\": \"RET_FRONT|RET_BACK|RET_TOP|RET_BOTTOM|RET_LEFT|RET_RIGHT\", \"threshold\": %.2f, \"node_counts\": {\"front\": %d, \"back\": %d, \"top\": %d, \"bottom\": %d, \"left\": %d, \"right\": %d}, \"triangle_counts\": {\"front\": %d, \"back\": %d, \"top\": %d, \"bottom\": %d, \"left\": %d, \"right\": %d}, \"multi_node\": %d, \"multi_triangle\": %d, \"anchors\": {\"nodes\": %d, \"kind\": \"t3_kept_vertex_index\"}},\n"
         "  \"R1_reticula_geometria\": {\"bust_width_m\": %.6f, \"bust_depth_m\": %.6f, \"bust_projection_front_m\": %.6f, \"section_nodes_PECHO\": %d},\n"
         "  \"R2_reticula_geometria\": {\"hip_width_m\": %.6f, \"hip_depth_m\": %.6f, \"glute_projection_back_m\": %.6f, \"section_nodes_CADERA\": %d},\n"
         "  \"R3_reticula_geometria\": {\"thigh_width_left_m\": %.6f, \"thigh_width_right_m\": %.6f, \"calf_width_left_m\": %.6f, \"calf_width_right_m\": %.6f, \"section_nodes_MUSLO_L\": %d, \"section_nodes_MUSLO_R\": %d, \"section_nodes_PANTORRILLA_L\": %d, \"section_nodes_PANTORRILLA_R\": %d},\n"
@@ -319,11 +325,13 @@ int motor_registro_reticula_write_json(const MotorRegistroReticula *reg,
         reg->candidate_sha, reg->motor_bin_sha, reg->npz_sha, reg->annotation_json_sha,
         reg->version,
         reg->n_nodes, reg->n_edges, reg->n_tris, reg->n_sections, section_overrides,
-        med->n_primary[0], med->n_primary[1], med->n_primary[2],
-        med->n_primary[3], med->n_primary[4], med->n_primary[5],
-        med->n_direction_flags[0], med->n_direction_flags[1], med->n_direction_flags[2],
-        med->n_direction_flags[3], med->n_direction_flags[4], med->n_direction_flags[5],
-        med->n_anchored_nodes, (double)MREG_DIR_THRESHOLD,
+        (double)MREG_VIEW_THRESHOLD,
+        med->n_view_nodes[0], med->n_view_nodes[1], med->n_view_nodes[2],
+        med->n_view_nodes[3], med->n_view_nodes[4], med->n_view_nodes[5],
+        med->n_view_tris[0], med->n_view_tris[1], med->n_view_tris[2],
+        med->n_view_tris[3], med->n_view_tris[4], med->n_view_tris[5],
+        med->n_multi_view_nodes, med->n_multi_view_tris,
+        med->n_anchored_nodes,
         med->r1_bust_width_m, med->r1_bust_depth_m, med->r1_bust_projection_front_m, med->n_section_nodes[SEC_PECHO],
         med->r2_hip_width_m, med->r2_hip_depth_m, med->r2_glute_projection_back_m, med->n_section_nodes[SEC_CADERA],
         med->r3_thigh_width_left_m, med->r3_thigh_width_right_m, med->r3_calf_width_left_m, med->r3_calf_width_right_m,
@@ -363,16 +371,23 @@ int motor_registro_reticula_autotest(const char *model_path, const char *registr
     for (int i = 0; i < 8 && match; ++i)
         if (pp[i].section_t3 != (int)reg.section[pp[i].t3_idx]) match = 0;
     int medok = motor_registro_reticula_medidas(&reg, &med);
-    int sum_primary = 0;
-    for (int d = 0; d < MREG_DIRECTIONS; ++d) sum_primary += med.n_primary[d];
-    int labels_ok = (sum_primary == (int)reg.n_nodes && med.n_anchored_nodes == (int)reg.n_nodes);
+    int nodes_marked = 0, tris_marked = 0;
+    for (uint32_t i = 0; i < reg.n_nodes; ++i)
+        if (reg.view_mask[i] != 0) nodes_marked++;
+    for (uint32_t t = 0; t < reg.n_tris; ++t)
+        if (reg.tri_view_mask[t] != 0) tris_marked++;
+    int labels_ok = (nodes_marked == (int)reg.n_nodes && tris_marked == (int)reg.n_tris &&
+                     med.n_anchored_nodes == (int)reg.n_nodes);
     printf("MOTOR_REGISTRO_RETICULA_OK nodes=%u edges=%u tris=%u sections=%u geom_err_m=%.9f overrides=%d overrides_match=%d med_ok=%d version=%u anchors=%d\n",
            reg.n_nodes, reg.n_edges, reg.n_tris, reg.n_sections, (double)geom_err, over, match, medok,
            reg.version, med.n_anchored_nodes);
-    printf("MOTOR_REGISTRO_RETICULA_ETIQUETAS primary front=%d back=%d up=%d down=%d left=%d right=%d sum=%d flags front=%d back=%d up=%d down=%d left=%d right=%d\n",
-           med.n_primary[0], med.n_primary[1], med.n_primary[2], med.n_primary[3], med.n_primary[4], med.n_primary[5],
-           sum_primary, med.n_direction_flags[0], med.n_direction_flags[1], med.n_direction_flags[2],
-           med.n_direction_flags[3], med.n_direction_flags[4], med.n_direction_flags[5]);
+    printf("MOTOR_REGISTRO_RETICULA_MASCARA nodos front=%d back=%d top=%d bottom=%d left=%d right=%d multi=%d marcados=%d triangulos front=%d back=%d top=%d bottom=%d left=%d right=%d multi=%d marcados=%d\n",
+           med.n_view_nodes[0], med.n_view_nodes[1], med.n_view_nodes[2],
+           med.n_view_nodes[3], med.n_view_nodes[4], med.n_view_nodes[5],
+           med.n_multi_view_nodes, nodes_marked,
+           med.n_view_tris[0], med.n_view_tris[1], med.n_view_tris[2],
+           med.n_view_tris[3], med.n_view_tris[4], med.n_view_tris[5],
+           med.n_multi_view_tris, tris_marked);
     printf("MOTOR_REGISTRO_RETICULA_MEDIDAS R1_bust_width=%.4f R1_bust_projection=%.4f R2_hip_width=%.4f R2_glute_proj=%.4f R3_thigh_L=%.4f R3_calf_L=%.4f R4_waist_width=%.4f R5_hip_over_bust=%.4f R6_cleft=%.4f\n",
            (double)med.r1_bust_width_m, (double)med.r1_bust_projection_front_m, (double)med.r2_hip_width_m,
            (double)med.r2_glute_projection_back_m, (double)med.r3_thigh_width_left_m, (double)med.r3_calf_width_left_m,
