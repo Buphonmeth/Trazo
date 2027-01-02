@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.6 (relieve foto 2D→vértices y Shape Key; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.7 (exportador C8/C9: atlas UV por triángulo y grupos; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -29,6 +29,7 @@
 - Propuesta JSON/CSV con `mask_iou_vis`, `occluded_side`, `inferred_by_symmetry` y `sym_delta_max`, y, si se aplica, candidato derivado con rig/UV/morphs y bin/manifiesto/registro coherentes.
 - Canal bidireccional en `Local\TrazoBlenderSync`: la app publica la vista previa (`origin=1`); el add-on la lee y publica cambios locales de shape keys (`origin=2`). C aplica los cambios de Blender solo a `g_preview_keys`, sin tocar `g_motor.key_values` ni la retícula observada hasta promover.
 - Relieve foto→vértices: la app exporta `build/trazo_relieve_foto_deltas.bin`, `build/trazo_relieve_foto_kept.bin` y `build/trazo_relieve_foto_meta.json`; `trazo_relieve_bridge.dll` + wrapper crean/actualizan el Shape Key `trazo_relieve_foto` (0..1) en Blender.
+- Exportador C8/C9: `trazo_uv_export_bridge.dll` + wrapper escriben el atlas UV por loop (`trazo_uv_atlas_t3.bin`, 36.972 triángulos) y el manifiesto con grupos, límites UV, FNV del orden de triángulos y SHA-256.
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -107,6 +108,13 @@
 - Prueba de la foto de prueba: 13.380 kept / 19.158 vértices, 10.441 deltas no nulos, máximo 4,497 mm; DLL y wrapper pasan; la app compila y el selftest de 54 fotogramas pasa.
 - App recompilada: `5D211EF5…`. **R7 sigue 0/368233**: el relieve no sustituye la aplicación/verificación de las 368.233 marcas; T3 NO APROBADO y `measurement_fit=false`.
 
+## 4.e Nota de versión 1.7 — exportador C8/C9 de atlas UV y grupos (2027-01-02)
+
+- Por instrucción del usuario se integró el exportador Blender + DLL C para `Mujer_Base_MPFB`: `tools/trazo_uv_export_bridge.c` escribe `trazo_uv_atlas_t3.bin` (24 B de cabecera + 36.972 registros de 28 B: 3 UV por loop del triángulo, grupo semántico y flags) y un manifiesto con tabla de grupos, límites UV, FNV del orden de triángulos, SHA-256 del binario, `C8_semantic_group_map_available` y `C9_uv_atlas_verified`.
+- **Alineación estricta:** el wrapper usa `mesh.calc_loop_triangles()`/`mesh.loop_triangles`, igual que `blender_motor_t3_export.py`; se descartó `bmesh.ops.triangulate` para no cambiar el orden ni las diagonales. Verificado: `m->tris` y atlas comparten 36.972 triángulos y FNV `0x60ed6595373f5501`; 13.380 kept; 26.756 triángulos de cuerpo con UV válida; 0 fuera de [0,1].
+- `C8/C9` del manifiesto son **estructurales** (mapa de 142 vertex groups y UV geométricamente válidas). No hay marcas R7 horneadas: `C10_real_base3d_coverage_ge_98=false`, `R7_marks_applied=false`. `tools/trazo_marks_v2.py` no se modificó y sigue exigiendo una imagen de marcas transferida para su C9 de cobertura; R7 continúa 0/368233.
+- Las fuentes versionadas son `tools/trazo_uv_export_bridge.c` y `tools/trazo_export_c8_c9_wrapper.py`; DLL/binarios de prueba quedan en `build/` (ignorados). App sin cambio: `5D211EF5…`.
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -117,7 +125,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender) y 1.6 (relieve foto 2D→vértices y Shape Key) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key) y 1.7 (exportador C8/C9) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
