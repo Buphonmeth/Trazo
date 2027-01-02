@@ -287,10 +287,11 @@ int motor_inferencia_morfos_complexion(MotorInferenciaMorfos *out,
                                             75.0f, MINF_MIN_COMPLEXION_IOU, 5.0f);
 }
 
-int motor_inferencia_morfos_complexion_fine(MotorInferenciaMorfos *out,
-                                            const MotorT3 *m,
-                                            const MotorT3Pose *pose,
-                                            const MotorReticula *r) {
+int motor_inferencia_morfos_complexion_fine_alpha(MotorInferenciaMorfos *out,
+                                                  const MotorT3 *m,
+                                                  const MotorT3Pose *pose,
+                                                  const MotorReticula *r,
+                                                  float alpha_depth) {
     if (!out || !m) return 0;
     memset(out, 0, sizeof(*out));
     int keys[MINF_MAX_KEYS];
@@ -311,7 +312,15 @@ int motor_inferencia_morfos_complexion_fine(MotorInferenciaMorfos *out,
     }
     return inf_build_ex_impl(out, m, pose, r, keys, n_found, lo, hi,
                              0.015f, MINF_BODY_SECTION_MASK,
-                             45.0f, 0.70f, 2.0f, 1, MINF_ALPHA_DEPTH_DEFAULT);
+                             45.0f, 0.70f, 2.0f, 1, alpha_depth);
+}
+
+int motor_inferencia_morfos_complexion_fine(MotorInferenciaMorfos *out,
+                                            const MotorT3 *m,
+                                            const MotorT3Pose *pose,
+                                            const MotorReticula *r) {
+    return motor_inferencia_morfos_complexion_fine_alpha(out, m, pose, r,
+                                                         MINF_ALPHA_DEPTH_DEFAULT);
 }
 
 int motor_inferencia_morfos_build(MotorInferenciaMorfos *out,
@@ -1087,6 +1096,95 @@ static int inf_render(const MotorT3 *m, const MotorT3Pose *pose, uint8_t *img, i
     return 1;
 }
 
+/* Pose 3D sintética con yaw pequeño. Mantiene una vista frontal para el filtro
+ * y la 4B, pero da a las claves de profundidad un Jacobiano 2D no nulo. */
+static int inf_pose_yaw_3d(const MotorT3 *m, MotorT3Pose *p, double yaw) {
+    if (!m || !p || !motor_t3_pose_init(m, p)) return 0;
+    double c = cos(yaw), s = sin(yaw);
+    p->cam_3d = 1;
+    p->cam_right[0] = c; p->cam_right[1] = s; p->cam_right[2] = 0.0;
+    p->cam_up[0] = 0.0; p->cam_up[1] = 0.0; p->cam_up[2] = 1.0;
+    p->cam_forward[0] = -s; p->cam_forward[1] = c; p->cam_forward[2] = 0.0;
+    p->cam_scale = (double)m->px_per_m;
+    float *body = (float *)malloc((size_t)m->n_kept * 3 * sizeof(float));
+    if (!body || !motor_t3_eval_kept_pose(m, p, NULL, body)) {
+        free(body);
+        motor_t3_pose_free(p);
+        return 0;
+    }
+    double mr = 0.0, mu = 0.0;
+    for (size_t i = 0; i < (size_t)m->n_kept; ++i) {
+        const float *v = body + i * 3;
+        mr += p->cam_right[0] * v[0] + p->cam_right[1] * v[1] + p->cam_right[2] * v[2];
+        mu += p->cam_up[0] * v[0] + p->cam_up[1] * v[1] + p->cam_up[2] * v[2];
+    }
+    free(body);
+    mr /= (double)m->n_kept;
+    mu /= (double)m->n_kept;
+    p->cam_tx = 0.5 * (double)m->cam_w - p->cam_scale * mr;
+    p->cam_ty = 0.5 * (double)m->cam_h + p->cam_scale * mu;
+    p->ok = 1;
+    p->quality = 1.0f;
+    p->reject_reason[0] = '\0';
+    return 1;
+}
+
+/* Renderiza la silueta 3D con z-buffer, aplica un desplazamiento y una escala
+ * horizontal pequeños al contorno observado y la convierte al RGBA del motor. */
+static int inf_render_mask_rgba(const MotorT3 *m, const MotorT3Pose *pose,
+                                int w, int h, double shift_x, double scale_x,
+                                uint8_t *img, float joints[MOTOR_T3_NJOINTS][2]) {
+    if (!m || !pose || !img || w <= 0 || h <= 0) return 0;
+    uint8_t *mask = (uint8_t *)malloc((size_t)w * (size_t)h);
+    if (!mask) return 0;
+    if (!motor_t3_render_silhouette(m, pose, w, h, mask, NULL)) {
+        free(mask);
+        return 0;
+    }
+    double center = 0.5 * (double)(w - 1);
+    double inv = (scale_x > 1e-6) ? 1.0 / scale_x : 1.0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            double sx = center + ((double)x - center - shift_x) * inv;
+            int ix = (int)floor(sx + 0.5);
+            int on = ix >= 0 && ix < w && mask[(size_t)y * (size_t)w + (size_t)ix];
+            size_t o = ((size_t)y * (size_t)w + (size_t)x) * 4u;
+            img[o + 0] = on ? 205 : 110;
+            img[o + 1] = on ? 165 : 110;
+            img[o + 2] = on ? 145 : 110;
+            img[o + 3] = 255;
+        }
+    }
+    for (int j = 0; j < MOTOR_T3_NJOINTS; ++j)
+        motor_t3_pose_project(pose, pose->joints[j][0], pose->joints[j][1],
+                              pose->joints[j][2], &joints[j][0], &joints[j][1]);
+    free(mask);
+    return 1;
+}
+
+static int inf_build_fine_pair(MotorInferenciaMorfos *out, const MotorT3 *m,
+                               const MotorT3Pose *pose, const MotorReticula *r,
+                               int kvis, int kdep, float alpha_depth) {
+    int keys[2] = { kvis, kdep };
+    float lo[2] = { 0.0f, 0.0f };
+    float hi[2] = { 1.0f, 1.0f };
+    return inf_build_ex_impl(out, m, pose, r, keys, 2, lo, hi, 0.015f,
+                             MINF_BODY_SECTION_MASK, 45.0f, 0.70f, 2.0f, 1,
+                             alpha_depth);
+}
+
+/* Ruido lateral sintético sobre el contorno observado ya emparejado. Se aplica
+ * después de la puerta de retícula para medir el solver, no la cobertura. */
+static void inf_add_contour_noise(MotorReticula *r, float dx) {
+    if (!r || !r->pairs) return;
+    for (int i = 0; i < r->n_pairs; ++i) {
+        MotorPair *p = &r->pairs[i];
+        if (p->type != MRET_PAIR_T3_TO_OBS) continue;
+        p->ox += dx;
+        if (p->has_smooth) p->sox += dx;
+    }
+}
+
 int motor_inferencia_morfos_autotest(const char *model_path) {
     MotorT3 m;
     if (!motor_t3_load(&m, model_path)) {
@@ -1107,23 +1205,31 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     int w = (int)m.cam_w, h = (int)m.cam_h;
     uint8_t *img = (uint8_t *)malloc((size_t)w * (size_t)h * 4);
     uint8_t *mix_img = NULL;
+    uint8_t *fine_img = NULL;
     MotorReticula r_id; memset(&r_id, 0, sizeof(r_id));
     MotorReticula r_dose; memset(&r_dose, 0, sizeof(r_dose));
     MotorReticula r_mix; memset(&r_mix, 0, sizeof(r_mix));
+    MotorReticula r_fine; memset(&r_fine, 0, sizeof(r_fine));
+    MotorT3Pose fine_pose; memset(&fine_pose, 0, sizeof(fine_pose));
     MotorInferenciaMorfos id; memset(&id, 0, sizeof(id));
     MotorInferenciaMorfos dose; memset(&dose, 0, sizeof(dose));
     MotorInferenciaMorfos mix_on; memset(&mix_on, 0, sizeof(mix_on));
     MotorInferenciaMorfos mix_off; memset(&mix_off, 0, sizeof(mix_off));
     int ok = 0;
+    int fine_pose_ok = 0;
+    int fine_good = 0;
+    int fine_route_good = 0;
     int kt = motor_inferencia_morfos_key(&m, "measure-thigh-circ-incr");
     int kc = motor_inferencia_morfos_key(&m, "measure-calf-circ-incr");
     int kd = motor_inferencia_morfos_key(&m, "trazo_mama_retraer_polo_inferior_v1");
     int ksh = motor_inferencia_morfos_key(&m, "measure-shoulder-dist-decr");
-    if (!img || kt < 0 || kc < 0 || kd < 0 || ksh < 0) {
+    int kd_fine = motor_inferencia_morfos_key(&m, "l-upperleg-scale-depth-incr");
+    if (!img || kt < 0 || kc < 0 || kd < 0 || ksh < 0 || kd_fine < 0) {
         printf("MOTOR_INFERENCIA_MORFOS_KEYS_FAIL\n");
         goto done;
     }
     float bt = m.key_values[kt], bc = m.key_values[kc], bd = m.key_values[kd];
+    float bd_fine = m.key_values[kd_fine];
     int axis_good = 1;
     {
         MotorT3Pose ap = pose;
@@ -1357,12 +1463,147 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     pose.reject_reason[0] = '\0';
     m.key_values[kt] = bt;
     m.key_values[kc] = bc;
+    /* Fase 4B: prueba discriminante con una pareja visible + profundidad en la
+     * configuración fina. La clave de profundidad se lleva a base 0; la pose
+     * tiene yaw pequeño para que su Jacobiano 2D sea no nulo. */
+    {
+        static const float alphas[6] = { 0.0f, 0.5f, 1.0f, 2.5f, 5.0f, 10.0f };
+        float sweep_depth[6] = {0}, sweep_verr[6] = {0}, sweep_rms[6] = {0};
+        int sweep_status[6] = {0};
+        int fine_all_calls = 0, fine_sel = -1;
+        float jac_depth = 0.0f, jac_vis = 0.0f, rho_depth_key = 0.0f;
+        float fine_joints[MOTOR_T3_NJOINTS][2];
+        fine_img = (uint8_t *)malloc((size_t)w * (size_t)h * 4);
+        m.key_values[kd_fine] = 0.0f;
+        fine_pose_ok = inf_pose_yaw_3d(&m, &fine_pose, 0.30);
+        if (!fine_img) {
+            printf("MOTOR_INFERENCIA_FINE_FAIL sin_memoria\n");
+        } else if (!fine_pose_ok) {
+            printf("MOTOR_INFERENCIA_FINE_FAIL pose\n");
+        } else {
+            m.key_values[kt] = 0.5f;
+            m.key_values[kd_fine] = 0.0f;
+            int rendered = inf_render_mask_rgba(&m, &fine_pose, w, h, 0.0, 1.0,
+                                                fine_img, fine_joints);
+            m.key_values[kt] = bt;
+            if (!rendered ||
+                !motor_reticula_build(&r_fine, fine_img, w, h, fine_joints,
+                                      &m, &fine_pose, NULL)) {
+                printf("MOTOR_INFERENCIA_FINE_FAIL render_reticula\n");
+            } else {
+                inf_add_contour_noise(&r_fine, 1.0f);
+                printf("MOTOR_INFERENCIA_FINE_TARGET mask_iou=%.6f coverage=%.6f "
+                       "obs_verts=%d obs_tris=%d pairs=%d mask_pixels=%d "
+                       "noise_x=1.000000 cand_visible=%.5f cand_depth=%.5f "
+                       "fwd_y=%.6f fwd_x=%.6f\n",
+                       (double)r_fine.mask_iou, (double)r_fine.obs_covered_ratio,
+                       r_fine.n_obs_verts, r_fine.n_obs_tris, r_fine.n_pairs,
+                       r_fine.mask_pixels,
+                       0.5, 0.0, fine_pose.cam_forward[1], fine_pose.cam_forward[0]);
+                fine_all_calls = 1;
+                for (int i = 0; i < 6; ++i) {
+                    MotorInferenciaMorfos cand;
+                    memset(&cand, 0, sizeof(cand));
+                    if (!inf_build_fine_pair(&cand, &m, &fine_pose, &r_fine,
+                                             kt, kd_fine, alphas[i])) {
+                        printf("MOTOR_INFERENCIA_FINE_ALPHA alpha=%.2f FAIL build\n",
+                               (double)alphas[i]);
+                        fine_all_calls = 0;
+                        break;
+                    }
+                    sweep_status[i] = cand.status;
+                    sweep_depth[i] = cand.proposed[1];
+                    sweep_verr[i] = fabsf(cand.proposed[0] - 0.5f);
+                    sweep_rms[i] = cand.contour_rms_after_px;
+                    if (i == 0) {
+                        jac_vis = cand.jac_rms[0];
+                        jac_depth = cand.jac_rms[1];
+                        rho_depth_key = cand.rho_depth[1];
+                    }
+                    printf("MOTOR_INFERENCIA_FINE_ALPHA alpha=%.2f status=%d "
+                           "vis=%.5f verr=%.6f depth=%.6f depth_base=0.000000 "
+                           "depth_penalty=%.9g rms=%.6f reason=%s\n",
+                           (double)alphas[i], cand.status, (double)cand.proposed[0],
+                           (double)sweep_verr[i], (double)sweep_depth[i],
+                           (double)cand.depth_penalty_diag[1],
+                           (double)sweep_rms[i], cand.reason);
+                    {
+                        char fdir[1200];
+                        snprintf(fdir, sizeof(fdir), "%s\\fine_alpha_%d", base, i);
+                        (void)motor_inferencia_morfos_write(&cand, fdir);
+                    }
+                }
+                if (fine_all_calls && sweep_status[0] == 1 &&
+                    fabsf(sweep_depth[0]) > 0.01f && jac_depth > 1e-4f) {
+                    for (int i = 0; i < 6; ++i) {
+                        if (sweep_status[i] != 1) continue;
+                        int cut = fabsf(sweep_depth[i]) <=
+                                  fmaxf(0.01f, 0.25f * fabsf(sweep_depth[0]));
+                        int vis_ok = sweep_verr[i] <= 0.05f;
+                        int rms_ok = sweep_rms[i] <= sweep_rms[0] + 0.02f;
+                        if (cut && vis_ok && rms_ok) {
+                            fine_sel = i;
+                            break;
+                        }
+                    }
+                }
+                printf("MOTOR_INFERENCIA_FINE_DISCRIMINANT jac_depth=%.6f "
+                       "jac_visible=%.6f rho_depth=%.6g depth0=%.6f verr0=%.6f "
+                       "selected=%.2f default_alpha=%.2f result=%s\n",
+                       (double)jac_depth, (double)jac_vis, (double)rho_depth_key,
+                       (double)sweep_depth[0], (double)sweep_verr[0],
+                       fine_sel >= 0 ? (double)alphas[fine_sel] : -1.0,
+                       (double)MINF_ALPHA_DEPTH_DEFAULT,
+                       fine_sel >= 0 &&
+                       fabsf(MINF_ALPHA_DEPTH_DEFAULT - alphas[fine_sel]) < 1e-6f
+                           ? "PASS" : "FAIL");
+                if (fine_sel >= 0 &&
+                    fabsf(MINF_ALPHA_DEPTH_DEFAULT - alphas[fine_sel]) < 1e-6f)
+                    fine_good = 1;
+            }
+            {
+                /* Simula la rama de la app 0.70 <= IoU < 0.91: se cambia solo
+                 * la métrica de entrada, sin alterar geometría ni cobertura. */
+                float saved_iou = r_fine.mask_iou;
+                r_fine.mask_iou = 0.80f;
+                MotorInferenciaMorfos route;
+                memset(&route, 0, sizeof(route));
+                int route_ok = motor_inferencia_morfos_complexion_fine(
+                    &route, &m, &fine_pose, &r_fine);
+                r_fine.mask_iou = saved_iou;
+                int depth_present = 0;
+                if (route_ok) {
+                    for (int i = 0; i < route.n_keys; ++i) {
+                        if (strstr(route.key_name[i], "upperleg-scale-depth-incr") ||
+                            strstr(route.key_name[i], "lowerleg-scale-depth-incr"))
+                            depth_present++;
+                    }
+                    {
+                        char fdir[1200];
+                        snprintf(fdir, sizeof(fdir), "%s\\fine_route", base);
+                        (void)motor_inferencia_morfos_write(&route, fdir);
+                    }
+                }
+                fine_route_good = route_ok && route.n_keys >= 2 &&
+                                  depth_present > 0;
+                printf("MOTOR_INFERENCIA_FINE_ROUTE simulated_iou=0.800000 "
+                       "actual_iou=%.6f coverage=%.6f status=%d nkeys=%d "
+                       "ncons=%d depth_keys=%d result=%s\n",
+                       (double)saved_iou, (double)r_fine.obs_covered_ratio,
+                       route.status, route.n_keys, route.n_constraints,
+                       depth_present, fine_route_good ? "PASS" : "FAIL");
+            }
+        }
+        m.key_values[kd_fine] = bd_fine;
+        m.key_values[kt] = bt;
+    }
     int good = idmax < 0.03f && (id.status == 0 || id.status == 1) &&
                dose.status == 1 && err_t < 0.05f && err_c < 0.05f &&
                dose.contour_rms_after_px < dose.contour_rms_before_px &&
                dose.improvement_pct >= 5.0f && apply_good && rollback_good && gate_ok &&
                sil_good && comp_ok && comp.n_keys >= 2 &&
-               (comp.status == 0 || comp.status == 1) && mixed_good && axis_good;
+               (comp.status == 0 || comp.status == 1) && mixed_good && axis_good &&
+               fine_good && fine_route_good;
     printf("MOTOR_INFERENCIA_MORFOS_%s\n", good ? "PASS" : "FAIL");
     ok = good;
 
@@ -1370,6 +1611,9 @@ done:
     if (r_id.pairs || r_id.mask) motor_reticula_free(&r_id);
     if (r_dose.pairs || r_dose.mask) motor_reticula_free(&r_dose);
     if (r_mix.pairs || r_mix.mask) motor_reticula_free(&r_mix);
-    free(mix_img); free(img); motor_t3_pose_free(&pose); motor_t3_free(&m);
+    if (r_fine.pairs || r_fine.mask) motor_reticula_free(&r_fine);
+    if (fine_pose_ok) motor_t3_pose_free(&fine_pose);
+    free(mix_img); free(fine_img); free(img);
+    motor_t3_pose_free(&pose); motor_t3_free(&m);
     return ok;
 }

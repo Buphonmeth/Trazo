@@ -1,5 +1,11 @@
 # Reporte de pasada — 2027-01-01 — Paso 4B: freno de profundidad oculta
 
+> **Actualización posterior (2027-01-01):** el cierre experimental calibra
+> `alpha_depth=0,5` y sustituye el valor inicial `1,0` de esta pasada. Ver
+> [cierre experimental](2027-01-01_t3rgb_paso4b_cierre_experimental.md).
+> Los resultados de abajo se conservan como registro histórico de la primera
+> activación.
+
 ## COMPROBACIÓN DE ALCANCE (obligatoria, se rellena ANTES de editar)
 
 - **Tipo de objetivo:** `PRODUCTO`.

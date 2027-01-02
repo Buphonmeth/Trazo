@@ -36,8 +36,8 @@
 #define MINF_BODY_SECTION_MASK 0x7FFEu
 #define MINF_MIN_COVERAGE MOTOR_RETICULA_MIN_COVERAGE
 #define MINF_MIN_COMPLEXION_IOU 0.52f
-/* Fase 4B: alpha_depth inicial documentado; no modifica lambda base. */
-#define MINF_ALPHA_DEPTH_DEFAULT 1.0f
+/* Fase 4B: alpha_depth calibrado en el cierre experimental; no modifica lambda base. */
+#define MINF_ALPHA_DEPTH_DEFAULT 0.5f
 #define MINF_DEPTH_EPS 1e-12
 
 enum {
@@ -149,6 +149,13 @@ int motor_inferencia_morfos_complexion_fine(MotorInferenciaMorfos *out,
                                             const MotorT3 *m,
                                             const MotorT3Pose *pose,
                                             const MotorReticula *r);
+
+/** Igual que complexion_fine, con alpha_depth explícito para calibración. */
+int motor_inferencia_morfos_complexion_fine_alpha(MotorInferenciaMorfos *out,
+                                                  const MotorT3 *m,
+                                                  const MotorT3Pose *pose,
+                                                  const MotorReticula *r,
+                                                  float alpha_depth);
 
 /** Escribe la propuesta/abstención en JSON y CSV dentro de dir. */
 int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *dir);
