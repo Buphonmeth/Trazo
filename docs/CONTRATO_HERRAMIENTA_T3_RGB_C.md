@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.7 (exportador C8/C9: atlas UV por triángulo y grupos; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.8 (horneador UV R7 en C; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -30,6 +30,7 @@
 - Canal bidireccional en `Local\TrazoBlenderSync`: la app publica la vista previa (`origin=1`); el add-on la lee y publica cambios locales de shape keys (`origin=2`). C aplica los cambios de Blender solo a `g_preview_keys`, sin tocar `g_motor.key_values` ni la retícula observada hasta promover.
 - Relieve foto→vértices: la app exporta `build/trazo_relieve_foto_deltas.bin`, `build/trazo_relieve_foto_kept.bin` y `build/trazo_relieve_foto_meta.json`; `trazo_relieve_bridge.dll` + wrapper crean/actualizan el Shape Key `trazo_relieve_foto` (0..1) en Blender.
 - Exportador C8/C9: `trazo_uv_export_bridge.dll` + wrapper escriben el atlas UV por loop (`trazo_uv_atlas_t3.bin`, 36.972 triángulos) y el manifiesto con grupos, límites UV, FNV del orden de triángulos y SHA-256.
+- Horneador UV: `trazo_r7_bake_uv.h` proyecta la capa RGBA recortada al atlas TZUV con z-buffer de oclusión y devuelve estadísticas direct/seam/strict/unattended y cobertura de texels del cuerpo.
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -115,6 +116,13 @@
 - `C8/C9` del manifiesto son **estructurales** (mapa de 142 vertex groups y UV geométricamente válidas). No hay marcas R7 horneadas: `C10_real_base3d_coverage_ge_98=false`, `R7_marks_applied=false`. `tools/trazo_marks_v2.py` no se modificó y sigue exigiendo una imagen de marcas transferida para su C9 de cobertura; R7 continúa 0/368233.
 - Las fuentes versionadas son `tools/trazo_uv_export_bridge.c` y `tools/trazo_export_c8_c9_wrapper.py`; DLL/binarios de prueba quedan en `build/` (ignorados). App sin cambio: `5D211EF5…`.
 
+## 4.f Nota de versión 1.8 — horneador UV R7 en C (2027-01-02)
+
+- Por instrucción del usuario se integró `app/src/main/c/trazo_r7_bake_uv.h`: valida el atlas TZUV, construye el z-buffer de la malla poseada y proyecta la capa RGBA recortada al atlas UV con comprobación de cara visible, encuadre, alpha, oclusión y acumulación multi-pose.
+- **Correcciones aplicadas:** `motor_t3_pose_project` no devuelve z; se usa `z = dot(posición, cam_forward)` para el z-buffer. Los píxeles `attended_seam_px` (<=2 px de un impacto directo) son solo diagnóstico, no se escriben al atlas y no cuentan como atendidos estrictos; se expone `strict_unattended_px = input_fg_px - attended_direct_px`. `uv_body_coverage_pct` es cobertura de texels del cuerpo completo, no cobertura de las 368.233 marcas.
+- **Prueba de humo:** sonda C con `time_huge_titis.bmp` y atlas TZUV del candidato; `rc=0`, `input=385320 direct=110568 seam=21789 unattended=252963 strict_unattended=274752 sum_ok=1`. No usa ref04 ni su recorte; **no valida R7**.
+- **Bloqueo real:** falta una pose/cámara T3 alineada con ref04; la capa R7 real (920×521, 368.233 px) y la auditoría de cobertura/UV siguen pendientes. R7 0/368233; T3 NO APROBADO; `measurement_fit=false`. App sin cambio (`5D211EF5…`).
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -125,7 +133,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key) y 1.7 (exportador C8/C9) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9) y 1.8 (horneador UV R7 en C) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
