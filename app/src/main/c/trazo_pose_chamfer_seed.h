@@ -5,18 +5,20 @@
  * - trazo_dt1d_sq / trazo_dt2d_compute: transformada de distancia euclidiana
  *   exacta (Felzenszwalb-Huttenlocher) en dos pasadas lineales.
  * - trazo_pose_seed_init: construye un MotorT3Pose real desde una semilla:
- *   rota los huesos de cadera/rodilla con m->c_bone y m->desc_mask (skinning
- *   real de T3) y fija la cámara ortográfica por yaw/pitch. No usa campos
- *   yaw/pitch/pose3_params inexistentes en MotorT3Pose.
+ *   escribe las rotaciones totales en p->pose_rot[c] (mapeadas por c_target:
+ *   11/12 muslo, 13/14 tibia), aplica el skinning real a p->bone_mats con
+ *   m->c_bone y m->desc_mask y fija la cámara ortográfica por yaw/pitch.
+ *   arm_abd_rad queda reservado: el reposo de T3 ya tiene brazos abajo y
+ *   rotarlo en Y los sube (medido en el rig).
  * - trazo_eval_pose_seeds: ajusta escala/traslación por bounding box y compara
  *   la silueta T3 renderizada con la máscara observada usando dt_fg (invasión
  *   fuera de la silueta) y dt_edge (Chamfer de contorno). Devuelve ranking.
  *
  * LÍMITES: las semillas son heurísticas; la cuenca correcta no garantiza pose
- * 3D verdadera. El refinamiento continuo con motor_t3_pose_fit_3d requiere un
- * inicializador que acepte semilla: la versión actual de pose_fit_3d parte del
- * ajuste 2D por 15 puntos y no preserva p->bone_mats de la semilla. Esta
- * cabecera no modifica motor_t3.c ni aprueba pose/R7.
+ * 3D verdadera. motor_t3_pose_fit_3d (sin semilla) sigue reiniciando a reposo;
+ * motor_t3_pose_fit_3d_from_seed parte de p->pose_rot y reconstruye bone_mats.
+ * Esta cabecera no incluye la app ni aprueba pose/R7; el gate de profundidad
+ * 0.75 rad rechaza la semilla sentada (profundidad 1.43 rad) en p->ok.
  */
 #ifndef TRAZO_POSE_CHAMFER_SEED_H
 #define TRAZO_POSE_CHAMFER_SEED_H
@@ -167,6 +169,35 @@ static inline void trazo_seed_rotvec3(const double r[3], double R[3][3]) {
     R[2][0] = z * x * C - y * s; R[2][1] = z * y * C + x * s; R[2][2] = c + z * z * C;
 }
 
+/* Matriz de rotación total -> vector axis-angle, para guardar la semilla en
+ * p->pose_rot[c] (que después reconstruye pose_prepare_from_seed). */
+static inline void trazo_seed_mat_to_rotvec(const double R[3][3], double r[3]) {
+    double c = 0.5 * (R[0][0] + R[1][1] + R[2][2] - 1.0);
+    if (c > 1.0) c = 1.0;
+    if (c < -1.0) c = -1.0;
+    double a = acos(c);
+    if (a < 1e-12) { r[0] = r[1] = r[2] = 0.0; return; }
+    double s = sin(a);
+    if (fabs(s) > 1e-9) {
+        double k = a / (2.0 * s);
+        r[0] = k * (R[2][1] - R[1][2]);
+        r[1] = k * (R[0][2] - R[2][0]);
+        r[2] = k * (R[1][0] - R[0][1]);
+        return;
+    }
+    /* Cerca de pi: eje desde la diagonal simétrica. */
+    double ax = sqrt(fmax(0.0, (R[0][0] + 1.0) * 0.5));
+    double ay = sqrt(fmax(0.0, (R[1][1] + 1.0) * 0.5));
+    double az = sqrt(fmax(0.0, (R[2][2] + 1.0) * 0.5));
+    if (R[0][1] + R[1][0] < 0.0) ay = -ay;
+    if (R[0][2] + R[2][0] < 0.0) az = -az;
+    double n = sqrt(ax * ax + ay * ay + az * az);
+    if (n < 1e-12) { r[0] = r[1] = r[2] = 0.0; return; }
+    r[0] = a * ax / n;
+    r[1] = a * ay / n;
+    r[2] = a * az / n;
+}
+
 /* Misma composición que pose_rotate_bone_R de motor_t3.c: aplica R alrededor
  * de center a bone y a sus descendientes mediante m->desc_mask. */
 static inline void trazo_seed_rotate_bone(const MotorT3 *m, MotorT3Pose *p, int bone,
@@ -205,42 +236,52 @@ static inline void trazo_seed_center(const MotorT3 *m, const MotorT3Pose *p, int
     ctr[2] = M[8] * rh[0] + M[9] * rh[1] + M[10] * rh[2] + M[11];
 }
 
-/* Construye un MotorT3Pose real desde la semilla (pose de reposo + rotaciones
- * de cadera/rodilla y cámara yaw/pitch). El llamador libera con motor_t3_pose_free. */
+/* Construye un MotorT3Pose real desde la semilla: llena p->pose_rot[c] y
+ * p->bone_mats con muslos/tibias (c_target 11/12 y 13/14) y fija cámara
+ * yaw/pitch. No aplica arm_abd_rad. El llamador libera con motor_t3_pose_free. */
 static inline int trazo_pose_seed_init(const MotorT3 *m, const TrazoPoseSeedDef *seed,
                                        MotorT3Pose *p) {
     if (!m || !seed || !p) return 0;
     if (!motor_t3_pose_init(m, p)) return 0;
     if (!m->c_bone || !m->c_target || !m->bone_rest_head || !m->desc_mask) return 0;
 
-    /* Pasada 0: caderas (targets 11/12). Pasada 1: rodillas (targets 13/14). */
-    for (int pass = 0; pass < 2; ++pass) {
-        for (int c = 0; c < MOTOR_T3_NCONSTR; ++c) {
-            int tgt = m->c_target[c];
-            int b = m->c_bone[c];
-            double R[3][3], Rx[3][3], Ry[3][3];
-            if (pass == 0 && (tgt == 11 || tgt == 12)) {
-                double flex = (double)seed->hip_flex_rad;
-                double abd = (double)seed->hip_abd_rad * (tgt == 11 ? 1.0 : -1.0);
-                double rvx[3] = { -flex, 0.0, 0.0 };
-                double rvy[3] = { 0.0, abd, 0.0 };
-                trazo_seed_rotvec3(rvx, Rx);
-                trazo_seed_rotvec3(rvy, Ry);
-                for (int r = 0; r < 3; ++r)
-                    for (int cc = 0; cc < 3; ++cc)
-                        R[r][cc] = Ry[r][0] * Rx[0][cc] + Ry[r][1] * Rx[1][cc] + Ry[r][2] * Rx[2][cc];
-            } else if (pass == 1 && (tgt == 13 || tgt == 14)) {
-                double knee = -(double)seed->knee_flex_rad;
-                double rv[3] = { knee, 0.0, 0.0 };
-                trazo_seed_rotvec3(rv, R);
-            } else {
-                continue;
-            }
-            if (b < 0 || (uint32_t)b >= m->n_bones) continue;
-            float ctr[3];
-            trazo_seed_center(m, p, b, ctr);
-            trazo_seed_rotate_bone(m, p, b, ctr, R);
+    /* Rotaciones totales por restricción, mapeadas por c_target real:
+     *   t=11/12 (rodilla L/R) -> muslo: Ry(+-hip_abd) * Rx(-hip_flex)
+     *   t=13/14 (tobillo L/R) -> tibia: Rx(-knee_flex)
+     * Signos medidos en el rig: esta convención deja las rodillas delante
+     * (y=-0.418) y los tobillos debajo (z=0.454); la opuesta las manda detrás
+     * (y=+0.389), que es arrodillarse hacia atrás, no sentarse.
+     * arm_abd_rad NO se aplica: el reposo de T3 ya tiene brazos abajo
+     * (muñecas z=0.919) y girar 1.25 rad en Y las sube a z=1.16-1.23 en los
+     * cuatro signos probados; queda reservado hasta definir su semántica. */
+    for (int c = 0; c < MOTOR_T3_NCONSTR; ++c) {
+        int tgt = m->c_target[c];
+        int b = m->c_bone[c];
+        double R[3][3];
+        int has = 1;
+        if (tgt == 11 || tgt == 12) {
+            double flex = (double)seed->hip_flex_rad;
+            double abd = (double)seed->hip_abd_rad * (tgt == 11 ? 1.0 : -1.0);
+            double rvx[3] = { -flex, 0.0, 0.0 };
+            double rvy[3] = { 0.0, abd, 0.0 };
+            double Rx[3][3], Ry[3][3];
+            trazo_seed_rotvec3(rvx, Rx);
+            trazo_seed_rotvec3(rvy, Ry);
+            for (int r = 0; r < 3; ++r)
+                for (int cc = 0; cc < 3; ++cc)
+                    R[r][cc] = Ry[r][0] * Rx[0][cc] + Ry[r][1] * Rx[1][cc] + Ry[r][2] * Rx[2][cc];
+        } else if (tgt == 13 || tgt == 14) {
+            double knee = -(double)seed->knee_flex_rad;
+            double rv[3] = { knee, 0.0, 0.0 };
+            trazo_seed_rotvec3(rv, R);
+        } else {
+            has = 0;
         }
+        if (!has || b < 0 || (uint32_t)b >= m->n_bones) continue;
+        trazo_seed_mat_to_rotvec(R, p->pose_rot[c]);
+        float ctr[3];
+        trazo_seed_center(m, p, b, ctr);
+        trazo_seed_rotate_bone(m, p, b, ctr, R);
     }
 
     /* Cámara ortográfica: frente (r=+X, u=+Z, f=+Y), yaw alrededor de Z y pitch

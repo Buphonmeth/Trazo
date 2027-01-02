@@ -143,6 +143,11 @@ int motor_t3_pose_fit(const MotorT3 *m, MotorT3Pose *p, const float *obs_px);
  *  PENDIENTE: perspectiva, confianza calibrada, ambigüedad de profundidad de
  *  una sola vista y validación real del gate. */
 int motor_t3_pose_fit_3d(const MotorT3 *m, MotorT3Pose *p, const float *obs_px);
+/** Como motor_t3_pose_fit_3d pero parte de las rotaciones totales ya cargadas
+ *  en p->pose_rot (semilla), reconstruye p->bone_mats desde reposo y reajusta
+ *  la cámara 2D; no reinicia a la pose neutra. Conserva la semilla si el LM no
+ *  la mejora y evalúa la calidad final con los mismos gates en p->ok. */
+int motor_t3_pose_fit_3d_from_seed(const MotorT3 *m, MotorT3Pose *p, const float *obs_px);
 /** Refina una pose 3D existente añadiendo correspondencias de contorno.
  *  Vuelve a construir la base 2D desde obs_px, parte de las rotaciones totales
  *  guardadas en p y optimiza cámara + huesos con articulaciones, contorno y el

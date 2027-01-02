@@ -797,8 +797,67 @@ static int pose3_solve(double *A, double *b, int n, double *x) {
     return 1;
 }
 
-int motor_t3_pose_fit_3d(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) {
-    if (!motor_t3_pose_fit(m, p, obs_px)) return 0;
+/* Prepara p->bone_mats desde reposo aplicando las rotaciones totales
+ * p->pose_rot (semilla) y ajusta la cámara 2D base con el torso. No modifica
+ * pose_rot. Devuelve el RMS 2D inicial en p->rms_px, que es la base contra la
+ * que se mide la mejora del refinamiento 3D. */
+static int pose_prepare_from_seed(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) {
+    if (!m || !p || !obs_px || !m->bone_mats || !m->bone_parent || !m->joint_rest ||
+        !m->joint_bone || !m->bone_rest_head || !p->bone_mats) return 0;
+    p->cam_3d = 0;
+    p->depth_ambiguity = 0.0f;
+    memset(p->cam_rot, 0, sizeof(p->cam_rot));
+    memset(p->angles, 0, sizeof(p->angles));
+    memcpy(p->bone_mats, m->bone_mats, (size_t)m->n_bones * 16 * sizeof(float));
+    for (int c = 0; c < MOTOR_T3_NCONSTR; ++c) {
+        int b = m->c_bone[c];
+        if (b < 0 || (uint32_t)b >= m->n_bones) continue;
+        double rr[3] = { p->pose_rot[c][0], p->pose_rot[c][1], p->pose_rot[c][2] };
+        if (fabs(rr[0]) + fabs(rr[1]) + fabs(rr[2]) < 1e-12) continue;
+        const float *M = p->bone_mats + (size_t)b * 16;
+        const float *rh = m->bone_rest_head + (size_t)b * 3;
+        float ctr[3];
+        ctr[0] = M[0] * rh[0] + M[1] * rh[1] + M[2] * rh[2] + M[3];
+        ctr[1] = M[4] * rh[0] + M[5] * rh[1] + M[6] * rh[2] + M[7];
+        ctr[2] = M[8] * rh[0] + M[9] * rh[1] + M[10] * rh[2] + M[11];
+        double R[3][3];
+        pose_rotvec3(rr, R);
+        pose_rotate_bone_R(m, p, b, ctr, R);
+    }
+    pose_update_joints(m, p);
+    const int idx[5] = { 2, 3, 4, 9, 10 };
+    double mx[5], my[5], ox[5], oy[5];
+    for (int i = 0; i < 5; ++i) {
+        int j = idx[i];
+        mx[i] = (double)p->joints[j][0];
+        my[i] = -(double)p->joints[j][2];
+        ox[i] = (double)obs_px[j * 2 + 0];
+        oy[i] = (double)obs_px[j * 2 + 1];
+    }
+    fit_similarity_2d(mx, my, ox, oy, 5, p->cam_c, p->cam_t);
+    double sum = 0.0;
+    float mxerr = 0.0f;
+    for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
+        float px, py;
+        pose_sim_project(p, p->joints[j][0], p->joints[j][1], p->joints[j][2], &px, &py);
+        float ex = px - obs_px[j * 2 + 0], ey = py - obs_px[j * 2 + 1];
+        float e = sqrtf(ex * ex + ey * ey);
+        p->reproj_px[j] = e;
+        sum += (double)e * (double)e;
+        if (e > mxerr) mxerr = e;
+    }
+    p->rms_px = (float)sqrt(sum / MOTOR_T3_NJOINTS);
+    p->max_px = mxerr;
+    pose_evaluate_quality(p, obs_px, 0);
+    return 1;
+}
+
+static int pose3_fit_impl(const MotorT3 *m, MotorT3Pose *p, const float *obs_px, int use_seed) {
+    if (use_seed) {
+        if (!pose_prepare_from_seed(m, p, obs_px)) return 0;
+    } else {
+        if (!motor_t3_pose_fit(m, p, obs_px)) return 0;
+    }
     if (!m || !p || !obs_px) return 0;
     const int N = POSE3_NPARAM, rows = 30 + N;
     double base_scale = hypot(p->cam_c[0], p->cam_c[1]);
@@ -886,7 +945,14 @@ int motor_t3_pose_fit_3d(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) 
     for (int j = 0; j < MOTOR_T3_NJOINTS; ++j)
         final_rms2 += res[2 * j] * res[2 * j] + res[2 * j + 1] * res[2 * j + 1];
     double final_rms = sqrt(final_rms2 / MOTOR_T3_NJOINTS);
-    if (final_rms < p->rms_px - 0.005) {
+    int commit = (final_rms < p->rms_px - 0.005);
+    /* La semilla es una pose 3D completa, no un ajuste 2D: si el LM no la
+     * mejora se conserva tal cual y se evalúa con los gates 3D. */
+    if (use_seed && !commit) {
+        memset(x, 0, (size_t)N * sizeof(double));
+        commit = 1;
+    }
+    if (commit) {
         if (!pose3_eval(m, base_bone, base_r, base_u, base_f, base_scale, base_tx,
                         base_ty, x, obs_px, work_bone, res)) goto done3;
         memcpy(p->bone_mats, work_bone, (size_t)m->n_bones * 16 * sizeof(float));
@@ -903,7 +969,12 @@ int motor_t3_pose_fit_3d(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) 
         p->cam_ty = base_ty + x[5];
         memcpy(p->cam_rot, x, 3 * sizeof(double));
         for (int c = 0; c < MOTOR_T3_NCONSTR; ++c) {
-            memcpy(p->pose_rot[c], x + 6 + 3 * c, 3 * sizeof(double));
+            if (use_seed) {
+                for (int k = 0; k < 3; ++k)
+                    p->pose_rot[c][k] += x[6 + 3 * c + k];
+            } else {
+                memcpy(p->pose_rot[c], x + 6 + 3 * c, 3 * sizeof(double));
+            }
         }
         /* Recalcular las articulaciones con las rotaciones aceptadas y el error
          * real con la cámara 3D; no reutilizar solo el residual del LM. */
@@ -923,7 +994,11 @@ int motor_t3_pose_fit_3d(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) 
          * elemento y no por el número de articulaciones. PENDIENTE: calibrar. */
         double oop = hypot(x[0], x[2]);
         for (int c = 0; c < MOTOR_T3_NCONSTR; ++c) {
-            double r_xz = hypot(x[6 + 3 * c + 0], x[6 + 3 * c + 2]);
+            double r_xz;
+            if (use_seed)
+                r_xz = hypot(p->pose_rot[c][0], p->pose_rot[c][2]);
+            else
+                r_xz = hypot(x[6 + 3 * c + 0], x[6 + 3 * c + 2]);
             if (r_xz > oop) oop = r_xz;
         }
         p->depth_ambiguity = (float)oop;
@@ -935,6 +1010,14 @@ done3:
     free(base_bone); free(work_bone); free(x); free(xt); free(res); free(res2);
     free(J); free(H); free(A); free(g); free(b); free(delta);
     return ok;
+}
+
+int motor_t3_pose_fit_3d(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) {
+    return pose3_fit_impl(m, p, obs_px, 0);
+}
+
+int motor_t3_pose_fit_3d_from_seed(const MotorT3 *m, MotorT3Pose *p, const float *obs_px) {
+    return pose3_fit_impl(m, p, obs_px, 1);
 }
 
 /* Evaluador del refinamiento: mismas rotaciones y cámara que pose3_eval, pero

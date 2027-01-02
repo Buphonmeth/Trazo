@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.10 (DT2D exacta y semillas de pose con rig real; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7. Nota 1.9: relleno UV por simetría 3D. Nota 1.10: DT2D y semillas de pose con rig real; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.11 (semilla conectada al solver 3D; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7. Nota 1.9: relleno UV por simetría 3D. Nota 1.10: DT2D y semillas de pose con rig real. Nota 1.11: semilla conectada al solver 3D; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -33,6 +33,7 @@
 - Horneador UV: `trazo_r7_bake_uv.h` proyecta la capa RGBA recortada al atlas TZUV con z-buffer de oclusión y devuelve estadísticas direct/seam/strict/unattended y cobertura de texels del cuerpo.
 - Relleno por simetría: `trazo_r7_sym_uv.h` rellena texels UV vacíos por simetría sagital 3D (-X↔+X) y los marca con `mask=2`, separados de los texels directos (`mask=1`).
 - DT2D y semillas de pose: `trazo_pose_chamfer_seed.h` calcula la DT euclidiana exacta 2D y evalúa 6 semillas con el rig real T3 (huesos de cadera/rodilla y silueta renderizada) devolviendo la ganadora y escala/traslación; no modifica `motor_t3.c` ni está incluida en la app.
+- Semilla en el solver 3D: `motor_t3_pose_fit_3d_from_seed` parte de `p->pose_rot`, reconstruye `p->bone_mats` y refina con el LM existente; `motor_t3_pose_fit_3d` sin semilla conserva su comportamiento. La sentada queda rechazada por el gate de profundidad 0.75 rad; la app no lo llama todavía.
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -141,6 +142,14 @@
 - **No conectado:** `motor_t3_pose_fit_3d` actual parte del ajuste 2D por 15 landmarks y no acepta semilla ni preserva `p->bone_mats`; la cabecera no está incluida en la app. Conectar la semilla ganadora al refinamiento continuo queda pendiente.
 - **Bloqueo:** no hay pose/cámara T3 de ref04 ni máscara completa de persona; R7 0/368233; T3 NO APROBADO; `measurement_fit=false`; App sin cambio (`5D211EF5…`).
 
+## 4.i Nota de versión 1.11 — semilla conectada al solver 3D (2027-01-02)
+
+- Por instrucción del usuario se añadió `motor_t3_pose_fit_3d_from_seed(m,p,obs_px)` en `app/src/main/c/motor_t3.h` y `motor_t3.c`: `pose_prepare_from_seed` reconstruye `p->bone_mats` desde `p->pose_rot`, ajusta la similitud 2D con el torso y calcula el RMS inicial; `pose3_fit_impl(..., use_seed)` reutiliza el LM existente. `motor_t3_pose_fit` y `motor_t3_pose_fit_3d` sin semilla conservan su comportamiento (el segundo sigue reiniciando por el ajuste 2D). Esto **supera** la parte de la nota 1.10 que decía que la semilla no estaba conectada al refinamiento.
+- **Acumulación:** en la ruta sembrada los incrementos `x[6+3c+k]` se suman al `p->pose_rot[c][k]` de la semilla; el `depth_ambiguity` usa el `pose_rot` acumulado. Si el LM no mejora, se conserva la semilla (`x=0`) y se evalúa con los gates 3D.
+- **Semilla:** `trazo_pose_seed_init` llena `p->pose_rot[c]` por `c_target` real (11/12 muslo, 13/14 tibia) y aplica el skinning. Se conservan los signos `Rx(-hip_flex)`/`Rx(-knee_flex)`: medidos en el rig dan rodillas delante (y=-0.418) y tobillos abajo (z=0.454); los signos positivos las mandan detrás (y=+0.389). `arm_abd_rad` NO se aplica: el reposo de T3 ya tiene brazos abajo (muñecas z=0.919) y girar 1.25 rad en Y las sube a z=1.16–1.23 en los cuatro signos probados; queda reservado.
+- **Prueba GCC directa, RC0, sin warnings en los tocados:** semilla `sentada_frontal` → `ok=1 rms=0.0148 max=0.0368 cam3d=1 quality=0.4500 pose_ok=0 depth=1.4307 reason="ambigüedad de profundidad alta (1.43 rad)"`; semilla `pie_frontal_neutra` → `ok=1 rms=0.0000 cam3d=1 quality=1.0000 pose_ok=1 depth=0.0000`. La sonda previa de 6 semillas sigue 6/6 con los mismos scores. La sentada **no** es aceptada por el gate vigente `MOTOR_T3_MAX_DEPTH_TILT=0.75`; no se cambió el umbral.
+- **Pendiente:** decisión del gate para poses sentadas/conocidas; llamar a `from_seed` desde `screens_photo.c` (la app sigue en `motor_t3_pose_fit_3d` y no se recompiló); semántica de `arm_abd_rad`; `pose_prepare_from_seed` reajusta cámara 2D y no conserva yaw/pitch de semillas no frontales; ref04 sin pose/cámara/máscara. R7 0/368233; `measurement_fit=false`; T3 NO APROBADO; App sin cambio (`5D211EF5…`).
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -151,7 +160,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9), 1.8 (horneador UV R7 en C), 1.9 (relleno UV por simetría 3D) y 1.10 (DT2D y semillas de pose) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9), 1.8 (horneador UV R7 en C), 1.9 (relleno UV por simetría 3D), 1.10 (DT2D y semillas de pose) y 1.11 (semilla conectada al solver 3D) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
