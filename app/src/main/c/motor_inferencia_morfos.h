@@ -66,6 +66,12 @@ typedef struct MotorInferenciaMorfos {
     float contour_rms_before_px;
     float contour_rms_after_px;
     float improvement_pct;
+    float contour_rms_unweighted_before_px;
+    float contour_rms_unweighted_after_px;
+    float contour_rms_weighted_before_px;
+    float contour_rms_weighted_after_px;
+    float improvement_weighted_pct;
+    int directional_weight_enabled;   /* Fase 4A: peso por dirección de error */
     float d3_mean_m, d3_max_m;        /* desplazamiento 3D medio/máximo */
 } MotorInferenciaMorfos;
 

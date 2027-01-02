@@ -70,6 +70,77 @@ static int inf_build_unique_verts(const MotorPair *pairs, const int *pair_idx, i
     return U;
 }
 
+/* Normales de vértice en la pose/estado actuales. Se usa la misma normal de
+ * área ponderada que el motor de retícula; aquí no se filtra por vista. */
+static int inf_pose_vertex_normals(const MotorT3 *m, const float *body, float *vn) {
+    if (!m || !body || !vn || !m->tris || !m->body_index || !m->n_kept || !m->n_tris)
+        return 0;
+    size_t nk = (size_t)m->n_kept;
+    memset(vn, 0, nk * 3 * sizeof(float));
+    for (uint32_t ti = 0; ti < m->n_tris; ++ti) {
+        uint32_t u0 = m->tris[(size_t)ti * 3 + 0];
+        uint32_t u1 = m->tris[(size_t)ti * 3 + 1];
+        uint32_t u2 = m->tris[(size_t)ti * 3 + 2];
+        if (u0 >= m->n_verts || u1 >= m->n_verts || u2 >= m->n_verts) continue;
+        int32_t a0 = m->body_index[u0], a1 = m->body_index[u1], a2 = m->body_index[u2];
+        if (a0 < 0 || a1 < 0 || a2 < 0 || (uint32_t)a0 >= nk ||
+            (uint32_t)a1 >= nk || (uint32_t)a2 >= nk) continue;
+        const float *p0 = body + (size_t)a0 * 3;
+        const float *p1 = body + (size_t)a1 * 3;
+        const float *p2 = body + (size_t)a2 * 3;
+        double e1x = (double)p1[0] - p0[0], e1y = (double)p1[1] - p0[1],
+               e1z = (double)p1[2] - p0[2];
+        double e2x = (double)p2[0] - p0[0], e2y = (double)p2[1] - p0[1],
+               e2z = (double)p2[2] - p0[2];
+        double nx = e1y * e2z - e1z * e2y;
+        double ny = e1z * e2x - e1x * e2z;
+        double nz = e1x * e2y - e1y * e2x;
+        double len = sqrt(nx * nx + ny * ny + nz * nz);
+        if (!(len > 1e-20)) continue;
+        vn[(size_t)a0 * 3 + 0] += (float)nx; vn[(size_t)a0 * 3 + 1] += (float)ny; vn[(size_t)a0 * 3 + 2] += (float)nz;
+        vn[(size_t)a1 * 3 + 0] += (float)nx; vn[(size_t)a1 * 3 + 1] += (float)ny; vn[(size_t)a1 * 3 + 2] += (float)nz;
+        vn[(size_t)a2 * 3 + 0] += (float)nx; vn[(size_t)a2 * 3 + 1] += (float)ny; vn[(size_t)a2 * 3 + 2] += (float)nz;
+    }
+    for (size_t i = 0; i < nk; ++i) {
+        double nx = vn[i * 3 + 0], ny = vn[i * 3 + 1], nz = vn[i * 3 + 2];
+        double len = sqrt(nx * nx + ny * ny + nz * nz);
+        if (len > 1e-20) {
+            vn[i * 3 + 0] = (float)(nx / len);
+            vn[i * 3 + 1] = (float)(ny / len);
+            vn[i * 3 + 2] = (float)(nz / len);
+        }
+    }
+    return 1;
+}
+
+/* Dirección 2D de la normal de un vértice bajo la cámara de pose. La diferencia
+ * de dos proyecciones elimina traslación y sirve para 2D y 3D. */
+static int inf_project_normal_2d(const MotorT3Pose *pose, const float *p,
+                                 const float *n, double *nx2, double *ny2) {
+    if (!pose || !p || !n || !nx2 || !ny2) return 0;
+    const float eps = 0.01f;
+    float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+    motor_t3_pose_project(pose, p[0], p[1], p[2], &x0, &y0);
+    motor_t3_pose_project(pose, p[0] + n[0] * eps, p[1] + n[1] * eps,
+                          p[2] + n[2] * eps, &x1, &y1);
+    *nx2 = (double)x1 - (double)x0;
+    *ny2 = (double)y1 - (double)y0;
+    return 1;
+}
+
+static double inf_directional_weight(const MotorT3Pose *pose, const float *p,
+                                     const float *n, double dx, double dy) {
+    double nx = 0.0, ny = 0.0;
+    double dp = hypot(dx, dy);
+    inf_project_normal_2d(pose, p, n, &nx, &ny);
+    double nn = hypot(nx, ny);
+    if (nn < 1e-5 || dp < 1e-3) return 1.0;
+    double align = fabs(nx * dx + ny * dy) / (nn * dp);
+    if (align < 0.1) align = 0.1;
+    if (align > 1.0) align = 1.0;
+    return align;
+}
+
 int motor_inferencia_morfos_key(const MotorT3 *m, const char *name) {
     if (!m || !name || !m->key_names) return -1;
     for (uint32_t i = 0; i < m->n_keys; ++i) {
@@ -243,6 +314,7 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
     out->max_err_px = max_err_px;
     out->min_entry_iou = min_entry_iou;
     out->use_smooth_contour = use_smooth_contour;
+    out->directional_weight_enabled = 1;
     {
         float req_imp = (min_improve_pct > 0.0f) ? min_improve_pct : 5.0f;
         out->min_improve_pct = req_imp;
@@ -304,6 +376,7 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
     int32_t *uniq_v = NULL;
     int *pair_to_uniq = NULL;
     float *sub_xyz = NULL;
+    float *vn_pose = NULL;
     int U = 0;
     double H[MINF_MAX_KEYS][MINF_MAX_KEYS];
     double g[MINF_MAX_KEYS];
@@ -344,7 +417,8 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
     }
     U = inf_build_unique_verts(r->pairs, pair_idx, M, uniq_v, pair_to_uniq);
     sub_xyz = (float *)malloc((size_t)(U > 0 ? U : 1) * 3 * sizeof(float));
-    if (!sub_xyz) {
+    vn_pose = (float *)malloc((size_t)m->n_kept * 3 * sizeof(float));
+    if (!sub_xyz || !vn_pose) {
         snprintf(out->reason, sizeof(out->reason), "sin_memoria");
         goto done;
     }
@@ -353,8 +427,13 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
         snprintf(out->reason, sizeof(out->reason), "eval_base_fallida");
         goto done;
     }
+    if (!inf_pose_vertex_normals(m, body_base, vn_pose)) {
+        snprintf(out->reason, sizeof(out->reason), "eval_normales_fallida");
+        goto done;
+    }
 
     double sum_b2 = 0.0;
+    double sum_wb2 = 0.0;
     const double huber_delta = 18.0;
     for (int i = 0; i < M; ++i) {
         const MotorPair *p = &r->pairs[pair_idx[i]];
@@ -378,10 +457,18 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
         double dist = hypot(dx, dy);
         /* Ponderación Huber suave cuando se admiten errores > 25 px */
         row_w[i] = (max_err_px > 26.0f && dist > huber_delta) ? (huber_delta / dist) : 1.0;
+        double wdir = inf_directional_weight(pose,
+                                              body_base + (size_t)v * 3,
+                                              vn_pose + (size_t)v * 3, dx, dy);
+        row_w[i] *= wdir * wdir;
         sum_b2 += dx * dx + dy * dy;
+        sum_wb2 += row_w[i] * (dx * dx + dy * dy);
     }
     double before = sqrt(sum_b2 / (double)(M * 2));
+    double before_w = sqrt(sum_wb2 / (double)(M * 2));
     out->contour_rms_before_px = (float)before;
+    out->contour_rms_unweighted_before_px = (float)before;
+    out->contour_rms_weighted_before_px = (float)before_w;
 
     const float eps = 0.01f;
     const double inv_eps = 1.0 / (double)eps;
@@ -521,7 +608,7 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
         snprintf(out->reason, sizeof(out->reason), "eval_propuesta_fallida");
         goto done;
     }
-    double sum_a2 = 0.0;
+    double sum_a2 = 0.0, sum_aw2 = 0.0;
     for (int i = 0; i < M; ++i) {
         int32_t v = r->pairs[pair_idx[i]].t3_idx;
         float px, py;
@@ -530,10 +617,16 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
                               body_work[(size_t)v * 3 + 2], &px, &py);
         double dx = (double)px - tx[i], dy = (double)py - ty[i];
         sum_a2 += dx * dx + dy * dy;
+        sum_aw2 += row_w[i] * (dx * dx + dy * dy);
     }
     double after = sqrt(sum_a2 / (double)(M * 2));
+    double after_w = sqrt(sum_aw2 / (double)(M * 2));
     out->contour_rms_after_px = (float)after;
+    out->contour_rms_unweighted_after_px = (float)after;
+    out->contour_rms_weighted_after_px = (float)after_w;
     out->improvement_pct = before > 1e-9 ? (float)((before - after) / before * 100.0) : 0.0f;
+    out->improvement_weighted_pct = before_w > 1e-9
+        ? (float)((before_w - after_w) / before_w * 100.0) : 0.0f;
     double sum3 = 0.0, max3 = 0.0;
     for (size_t i = 0; i < (size_t)m->n_kept; ++i) {
         double dx = (double)body_work[i * 3] - body_base[i * 3];
@@ -556,6 +649,9 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
         }
         out->contour_rms_after_px = out->contour_rms_before_px;
         out->improvement_pct = 0.0f;
+        out->contour_rms_unweighted_after_px = out->contour_rms_unweighted_before_px;
+        out->contour_rms_weighted_after_px = out->contour_rms_weighted_before_px;
+        out->improvement_weighted_pct = 0.0f;
         out->d3_mean_m = 0.0f;
         out->d3_max_m = 0.0f;
     } else if (after >= before || out->improvement_pct < out->min_improve_pct) {
@@ -570,7 +666,7 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
 done:
     free(pair_idx); free(values); free(body_base); free(body_work);
     free(bx); free(by); free(tx); free(ty); free(bvec); free(row_w); free(J);
-    free(uniq_v); free(pair_to_uniq); free(sub_xyz);
+    free(uniq_v); free(pair_to_uniq); free(sub_xyz); free(vn_pose);
     if (!ok) {
         out->status = -1;
         if (out->reason[0] == 0 || strcmp(out->reason, "sin_evaluar") == 0)
@@ -726,6 +822,9 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
                "\"reticle_coverage\": %.6f, \"reticle_mask_iou\": %.6f, \"pose_reject\": \"%s\",\n"
                "  \"contour_rms_before_px\": %.6f, "
                "\"contour_rms_after_px\": %.6f, \"improvement_pct\": %.4f,\n"
+               "  \"contour_rms_unweighted_before_px\": %.6f, \"contour_rms_unweighted_after_px\": %.6f,\n"
+               "  \"contour_rms_weighted_before_px\": %.6f, \"contour_rms_weighted_after_px\": %.6f, "
+               "\"improvement_weighted_pct\": %.4f, \"directional_weight_enabled\": %d,\n"
                "  \"d3_mean_m\": %.8f, \"d3_max_m\": %.8f, \"diag_ratio\": %.6f,\n"
                "  \"uses_ai\": false,\n  \"keys\": [\n",
             out->status, out->reason, out->n_keys, (double)out->lambda, out->section_mask,
@@ -735,7 +834,11 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
             (double)out->pose_quality, (double)out->reticle_coverage,
             (double)out->reticle_mask_iou, out->pose_reject,
             (double)out->contour_rms_before_px, (double)out->contour_rms_after_px,
-            (double)out->improvement_pct, (double)out->d3_mean_m, (double)out->d3_max_m,
+            (double)out->improvement_pct,
+            (double)out->contour_rms_unweighted_before_px, (double)out->contour_rms_unweighted_after_px,
+            (double)out->contour_rms_weighted_before_px, (double)out->contour_rms_weighted_after_px,
+            (double)out->improvement_weighted_pct, out->directional_weight_enabled,
+            (double)out->d3_mean_m, (double)out->d3_max_m,
             (double)out->diag_ratio);
     for (int i = 0; i < out->n_keys; ++i) {
         fprintf(f, "    {\"index\": %d, \"name\": \"%s\", \"current\": %.8f, "
@@ -783,13 +886,14 @@ int motor_inferencia_morfos_key_sensitivity(const MotorT3 *m, const MotorT3Pose 
     float *values = (float *)malloc((size_t)nkeys_all * sizeof(float));
     float *body_base = (float *)malloc((size_t)m->n_kept * 3u * sizeof(float));
     float *body_work = (float *)malloc((size_t)m->n_kept * 3u * sizeof(float));
+    float *vn_pose = (float *)malloc((size_t)m->n_kept * 3u * sizeof(float));
     double *bx = (double *)malloc((size_t)M * sizeof(double));
     double *by = (double *)malloc((size_t)M * sizeof(double));
     double *row_w = (double *)malloc((size_t)M * sizeof(double));
     if (!pair_idx || !uniq_v || !pair_to_uniq || !values || !body_base ||
-        !body_work || !bx || !by || !row_w) {
+        !body_work || !vn_pose || !bx || !by || !row_w) {
         free(pair_idx); free(uniq_v); free(pair_to_uniq); free(values);
-        free(body_base); free(body_work); free(bx); free(by); free(row_w);
+        free(body_base); free(body_work); free(vn_pose); free(bx); free(by); free(row_w);
         return 0;
     }
     int q = 0;
@@ -802,11 +906,12 @@ int motor_inferencia_morfos_key_sensitivity(const MotorT3 *m, const MotorT3Pose 
     float *sub_xyz = (float *)malloc((size_t)(U > 0 ? U : 1) * 3u * sizeof(float));
     if (!sub_xyz) {
         free(pair_idx); free(uniq_v); free(pair_to_uniq); free(values);
-        free(body_base); free(body_work); free(bx); free(by); free(row_w);
+        free(body_base); free(body_work); free(vn_pose); free(bx); free(by); free(row_w);
         return 0;
     }
     memcpy(values, m->key_values, (size_t)nkeys_all * sizeof(float));
     int ok = motor_t3_eval_kept_pose(m, pose, values, body_base);
+    if (ok) ok = inf_pose_vertex_normals(m, body_base, vn_pose);
     if (ok) {
         double huber_delta = 18.0;
         for (int i = 0; i < M; ++i) {
@@ -825,6 +930,10 @@ int motor_inferencia_morfos_key_sensitivity(const MotorT3 *m, const MotorT3Pose 
             double dist = hypot(dx, dy);
             row_w[i] = (max_err_px > 26.0f && dist > huber_delta)
                 ? (huber_delta / dist) : 1.0;
+            double wdir = inf_directional_weight(pose,
+                                                  body_base + (size_t)v * 3,
+                                                  vn_pose + (size_t)v * 3, dx, dy);
+            row_w[i] *= wdir * wdir;
         }
         const float eps = 0.01f;
         const double inv_eps = 1.0 / (double)eps;
@@ -859,7 +968,7 @@ int motor_inferencia_morfos_key_sensitivity(const MotorT3 *m, const MotorT3Pose 
         }
     }
     free(pair_idx); free(uniq_v); free(pair_to_uniq); free(values);
-    free(body_base); free(body_work); free(bx); free(by); free(row_w); free(sub_xyz);
+    free(body_base); free(body_work); free(vn_pose); free(bx); free(by); free(row_w); free(sub_xyz);
     return ok ? nkeys : 0;
 }
 
