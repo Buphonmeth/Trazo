@@ -82,6 +82,26 @@ una métrica empeorando uno de estos rasgos se marca `RECHAZADO_POR_USUARIO` /
 
 Las referencias desnudas sirven para extraer los detalles anatómicos faltantes que las referencias vestidas/video no muestran; **no** para intentar reconstruir el 3D. El 3D se hace con el video y las referencias vestidas. Los relieves `ref04_relief*` quedan INVALIDOS/fuera de alcance.
 
-## Contrato de objetivos vigente (2026-12-22)
+## Contrato de objetivos histórico (2026-12-22)
 
 La evidencia numérica/proxy y el estado de cada regla están en `docs/references/anatomy_targets/R1_R6_TARGETS.json`; la auditoría basal T3 en `T3_BASELINE_AUDIT.json`. R1–R3 siguen cualitativas sin target numérico aprobado; R4/R5 solo proxy hip/shoulder; R6 tiene discrepancia de normalización y no está validado. **Calibración de morphs bloqueada** hasta cerrar targets/tolerancias; no se aplicó ningún morph. Ver protocolo §29.
+
+## Contrato vigente desde 2027-01-02
+
+Los targets y criterios R1–R6 se separan de las metas del motor en
+[`CONTRATO_TARGETS_R1_R6.md`](CONTRATO_TARGETS_R1_R6.md), aprobado por el
+usuario junto con [`CONTRATO_HERRAMIENTA_T3_RGB_C.md`](CONTRATO_HERRAMIENTA_T3_RGB_C.md).
+El contrato de 2026-12-22 y `R1_R6_TARGETS.json` quedan como evidencia histórica
+de partida, no como el estado de aprobación vigente.
+
+- R1–R3: cualitativos con protocolo aprobado; sin target numérico inventado.
+- R4: prueba funcional directa de independencia de cintura; tolerancia ≤0,1 mm.
+- R5: regla multicurva (la cadera no puede ser el mayor crecimiento; glúteos,
+  muslos y pantorrillas no bajan >0,1 mm).
+- R6: target pose04/areola04_1 (0,777 / 0,637 / 0,7211) con tolerancias
+  ±0,03 / ±0,03 / ±0,05 y envolventes de referencia; sin `breast-dist-incr`
+  positivo.
+
+Aprobar los targets no valida la base: R1–R6 siguen **no validados**, R7
+0/368233 y `measurement_fit=false` hasta medirlos sobre la geometría final
+aprobada. Cualquier cambio exige nueva versión antes de medir.
