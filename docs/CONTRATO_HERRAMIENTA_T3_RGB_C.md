@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.8 (horneador UV R7 en C; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.9 (relleno UV por simetría 3D; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7. Nota 1.9: relleno UV por simetría 3D; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -31,6 +31,7 @@
 - Relieve foto→vértices: la app exporta `build/trazo_relieve_foto_deltas.bin`, `build/trazo_relieve_foto_kept.bin` y `build/trazo_relieve_foto_meta.json`; `trazo_relieve_bridge.dll` + wrapper crean/actualizan el Shape Key `trazo_relieve_foto` (0..1) en Blender.
 - Exportador C8/C9: `trazo_uv_export_bridge.dll` + wrapper escriben el atlas UV por loop (`trazo_uv_atlas_t3.bin`, 36.972 triángulos) y el manifiesto con grupos, límites UV, FNV del orden de triángulos y SHA-256.
 - Horneador UV: `trazo_r7_bake_uv.h` proyecta la capa RGBA recortada al atlas TZUV con z-buffer de oclusión y devuelve estadísticas direct/seam/strict/unattended y cobertura de texels del cuerpo.
+- Relleno por simetría: `trazo_r7_sym_uv.h` rellena texels UV vacíos por simetría sagital 3D (-X↔+X) y los marca con `mask=2`, separados de los texels directos (`mask=1`).
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -123,6 +124,14 @@
 - **Prueba de humo:** sonda C con `time_huge_titis.bmp` y atlas TZUV del candidato; `rc=0`, `input=385320 direct=110568 seam=21789 unattended=252963 strict_unattended=274752 sum_ok=1`. No usa ref04 ni su recorte; **no valida R7**.
 - **Bloqueo real:** falta una pose/cámara T3 alineada con ref04; la capa R7 real (920×521, 368.233 px) y la auditoría de cobertura/UV siguen pendientes. R7 0/368233; T3 NO APROBADO; `measurement_fit=false`. App sin cambio (`5D211EF5…`).
 
+## 4.g Nota de versión 1.9 — relleno UV por simetría 3D (2027-01-02)
+
+- Por instrucción del usuario se integró `app/src/main/c/trazo_r7_sym_uv.h`: los texels UV vacíos se rellenan por simetría sagital 3D (`-X <-> +X`) buscando el triángulo de cuerpo más cercano en reposo y copiando la UV exacta del lado opuesto, no mediante espejo 2D de píxeles.
+- **Adaptación:** se usa `m->body_rest` (el `kept_xyz` del borrador no existe en `MotorT3`) y `body_index`. Se añadió una rejilla espacial 3D con cajas expandidas por la tolerancia para que la búsqueda del triángulo más cercano sea viable a 2048²; la consulta conserva la equivalencia con la búsqueda completa dentro de `max_mirror_dist_m`.
+- **Trazabilidad:** `io_uv_filled_mask`: 0 = vacío, 1 = horneado directo desde foto, 2 = relleno por simetría. La simetría solo copia desde texels con `mask=1`; no encadena copias ni sobrescribe directos. Una pasada directa posterior puede sobrescribir un texel 2 con dato real 1.
+- **Prueba de humo:** bake a 256×256 con `time_huge_titis.bmp` y atlas del candidato: `input=385320`, `direct=14070`, cobertura 34,9177 %; simetría rellena **1.350 texels** (`mask=2`), cobertura 38,2307 %, `mask2_matches=1`, 0,093 s con la rejilla. **No es ref04 ni valida R7**.
+- **Bloqueo:** falta pose/cámara T3 de ref04; la cobertura de texels del cuerpo (con simetría) no es cobertura de las 368.233 marcas ni autoriza `R7_marks_applied`. R7 0/368233; T3 NO APROBADO; `measurement_fit=false`. App sin cambio (`5D211EF5…`).
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -133,7 +142,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9) y 1.8 (horneador UV R7 en C) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9), 1.8 (horneador UV R7 en C) y 1.9 (relleno UV por simetría 3D) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
