@@ -1105,19 +1105,7 @@ void scr_modules(App *a) {
      * como inmediata y deja respirar al escritor. */
     static double mod_read_poll = -1.0;
     if (mod_read_poll < 0.0 || a->now - mod_read_poll >= 0.2) { mod_read_poll = a->now; mod_read(); }
-    static double mod_poll = -1.0; static int mod_auto_started = 0;
-    if (mod_poll < 0.0 || a->now - mod_poll >= 1.2) {
-        mod_poll = a->now;
-        /* El pipeline de foto/aplicación publica él mismo su estado atómico al
-         * inicio, en cada fase y al terminar. Mientras trabaja, la UI sólo
-         * relee el archivo; no lanza cada1.2s otro generador que compita por
-         * reemplazarlo y deje la ventana con una foto vieja. Fuera de ese
-         * trabajo se conserva el refresco habitual de los demás módulos. */
-        char fworking[48] = "";
-        mget("t3rgb_medidas_plan_status", fworking, sizeof(fworking));
-        if (!strcmp(fworking, "MIDIENDO_FOTO") || !strcmp(fworking, "APLICANDO")) mod_read();
-        else mod_refresh();
-    }
+    static int mod_auto_started = 0;
     if (!mod_auto_started) {
         mod_auto_started = 1;
         if (!getenv("TRAZO_SELFTEST") && !getenv("TRAZO_NO_AUTO_MAINT")) {

@@ -68,6 +68,7 @@ void gfx_set_font_texture(const uint8_t *alpha, int w, int h) {
 }
 
 void gfx_set_clear_color(uint32_t rgba) { g_clear = rgba; }
+uint32_t gfx_get_clear_color(void) { return g_clear; }
 
 void gfx_scissor(float x, float y, float w, float h) {
     g_clip_on = 1;
@@ -100,7 +101,7 @@ static float sample_alpha(float u, float v) {
     float a = a0 + (a1 - a0) * fy;
     /* Corrección de contraste para texto fino: expande los grises del atlas
        sin cambiar la cobertura opaca ni las posiciones. */
-    return a > 0.0f ? powf(a, 0.50f) : 0.0f;
+    return a > 0.0f ? sqrtf(a) : 0.0f;
 }
 
 static float edge(float ax, float ay, float bx, float by, float px, float py) {
@@ -155,16 +156,46 @@ static void raster_tri(const GfxVertex *v0, const GfxVertex *v1,
         c = v1;
         area = -area;
     }
+    const float inv_area = 1.0f / area;
+    const int same_color = (a->rgba == b->rgba && a->rgba == c->rgba);
+    const int same_uv = (a->u == b->u && a->u == c->u &&
+                         a->v == b->v && a->v == c->v);
+    if (same_color && same_uv) {
+        /* Fondos, tarjetas, bordes y arcos: color plano. Antes se interpolaba
+         * color y UV por píxel y se muestreaba la fuente con powf en cada uno. */
+        const uint32_t col = a->rgba;
+        const float cr = (float)((col >> 24) & 0xFFu);
+        const float cg = (float)((col >> 16) & 0xFFu);
+        const float cb = (float)((col >> 8) & 0xFFu);
+        const float alpha = ((float)(col & 0xFFu) / 255.0f) *
+                            sample_alpha(a->u, a->v);
+        const uint32_t packed = ((uint32_t)cr << 16) | ((uint32_t)cg << 8) |
+                                (uint32_t)cb | 0xFF000000u;
+        const int opaque = alpha >= 0.999f;
+        for (int y = y0; y <= y1; y++) {
+            float py = (float)y + 0.5f;
+            uint32_t *row = g_pixels + (size_t)y * (size_t)g_w;
+            for (int x = x0; x <= x1; x++) {
+                float px = (float)x + 0.5f;
+                float w0 = edge(b->x, b->y, c->x, c->y, px, py) * inv_area;
+                float w1 = edge(c->x, c->y, a->x, a->y, px, py) * inv_area;
+                float w2 = 1.0f - w0 - w1;
+                if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
+                if (opaque) row[x] = packed;
+                else blend_px(x, y, cr, cg, cb, alpha);
+            }
+        }
+        return;
+    }
+    const float const_uv_alpha = same_uv ? sample_alpha(a->u, a->v) : 1.0f;
     for (int y = y0; y <= y1; y++) {
         float py = (float)y + 0.5f;
         for (int x = x0; x <= x1; x++) {
             float px = (float)x + 0.5f;
-            float w0 = edge(b->x, b->y, c->x, c->y, px, py) / area;
-            float w1 = edge(c->x, c->y, a->x, a->y, px, py) / area;
-            float w2 = edge(a->x, a->y, b->x, b->y, px, py) / area;
+            float w0 = edge(b->x, b->y, c->x, c->y, px, py) * inv_area;
+            float w1 = edge(c->x, c->y, a->x, a->y, px, py) * inv_area;
+            float w2 = 1.0f - w0 - w1;
             if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f) continue;
-            float u = a->u * w0 + b->u * w1 + c->u * w2;
-            float v = a->v * w0 + b->v * w1 + c->v * w2;
             float cr = (float)((a->rgba >> 24) & 0xFFu) * w0 +
                        (float)((b->rgba >> 24) & 0xFFu) * w1 +
                        (float)((c->rgba >> 24) & 0xFFu) * w2;
@@ -177,7 +208,14 @@ static void raster_tri(const GfxVertex *v0, const GfxVertex *v1,
             float ca = (float)(a->rgba & 0xFFu) * w0 +
                        (float)(b->rgba & 0xFFu) * w1 +
                        (float)(c->rgba & 0xFFu) * w2;
-            float alpha = (ca * (1.0f / 255.0f)) * sample_alpha(u, v);
+            float alpha;
+            if (same_uv) {
+                alpha = (ca * (1.0f / 255.0f)) * const_uv_alpha;
+            } else {
+                float u = a->u * w0 + b->u * w1 + c->u * w2;
+                float v = a->v * w0 + b->v * w1 + c->v * w2;
+                alpha = (ca * (1.0f / 255.0f)) * sample_alpha(u, v);
+            }
             blend_px(x, y, cr, cg, cb, alpha);
         }
     }

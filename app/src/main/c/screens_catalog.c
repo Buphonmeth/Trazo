@@ -43,7 +43,7 @@ void scr_catalog(App *a) {
     ui_text(u, x, y + 2, 26.0f, FONT_SEMIBOLD, C_TEXT, "Catálogo de moda");
     ui_text_w(u, x, y + 34, w - 190, 11.0f, FONT_REGULAR, C_MUTED, 0,
               "Looks de estudio sobre modelo adulto real, con prendas, telas y "
-              "zapatos de MakeHuman. Selecciona un look para tu tienda.");
+              "zapatos de MakeHuman. Selecciona un look para ver el detalle.");
     if (ui_button(u, ui_rect(x + w - 104, y + 4, 104, 30), UI_ID + 1200,
                   "Volver", BTN_SOFT))
         app_back(a);
@@ -90,7 +90,9 @@ void scr_catalog(App *a) {
               C_MUTED, 0, LOOK_DESC[sel]);
     ui_text(u, det.x + 18, det.y + 100, 9.5f, FONT_REGULAR, C_DIM,
             "Tallas de muestra: S · M · L · XL     |     Precios y stock: pendientes de conectar con la tienda.");
-    if (ui_button(u, ui_rect(det.x + det.w - 252, det.y + 94, 234, 32),
-                  UI_ID + 1230, "Usar como referencia de ropa", BTN_SOFT))
-        app_toast(a, "Look guardado como referencia para nuevas prendas");
+    /* El catálogo es una referencia visual: no viste la malla 3D ni guarda
+     * prendas. Antes había aquí un botón que sólo mostraba un toast diciendo
+     * que guardaba el look; se sustituye por una nota honesta. */
+    ui_text_w(u, det.x + det.w - 252, det.y + 96, 234, 9.5f, FONT_REGULAR,
+              C_DIM, 1, "Sólo referencia visual · no modifica tu personaje");
 }

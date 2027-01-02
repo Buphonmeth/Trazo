@@ -528,7 +528,11 @@ void app_render(App *a) {
     compute_layout(a);
     Ui *u = &a->ui;
     ui_frame_begin(u, u->mx, u->my, a->mouse_down, u->wheel, a->now);
-    ui_rect_fill(u, ui_rect(0, 0, a->wdp, a->hdp), C_BG);
+    /* gfx_begin ya limpia con C_BG en la app; sólo hace falta cubrir el fondo
+     * cuando otro renderizador (preview/tests) usa un color de limpieza
+     * distinto. Así se evita pintar dos veces 1,5 M de píxeles por fotograma. */
+    if (gfx_get_clear_color() != C_BG)
+        ui_rect_fill(u, ui_rect(0, 0, a->wdp, a->hdp), C_BG);
     menu_begin(a);
 
     if (a->sheet_t > 0.0f) {
@@ -912,7 +916,7 @@ bool app_export_3d(App *a) {
         "C:\\Users\\Jesus\\Documents\\deepseek-harness\\"
         "default-workspace\\refs_privadas\\3d\\";
     snprintf(a->ai_log, sizeof(a->ai_log),
-             "Paquete 3D generado en refs_privadas\\3d\\%s", a->ch.name);
+             "Paquete 3D generado en ..\\refs_privadas\\3d\\%s", a->ch.name);
     plat_open_folder(res);
     app_toast(a, "Paquete 3D generado");
     return true;

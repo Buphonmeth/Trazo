@@ -404,6 +404,11 @@ int plat_list_images(const char *dir, char out[][512], int max) {
 
 bool plat_open_file(const char *path) {
     if (!path || !path[0]) return false;
+    /* Las URLs no se pueden comprobar con GetFileAttributes; los archivos y
+     * carpetas sí. Si no existe, devolver false en vez de un éxito falso. */
+    bool is_url = (strncmp(path, "http://", 7) == 0 ||
+                   strncmp(path, "https://", 8) == 0);
+    if (!is_url && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return false;
     HINSTANCE r = ShellExecuteA(NULL, "open", path, NULL, NULL, SW_SHOWNORMAL);
     return (INT_PTR)r > 32;
 }
@@ -420,6 +425,9 @@ bool plat_open_project_doc(const char *relative_path) {
 
 bool plat_open_folder(const char *path) {
     if (!path || !path[0]) return false;
+    DWORD attr = GetFileAttributesA(path);
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY))
+        return false;
     HINSTANCE r = ShellExecuteA(NULL, "open", path, NULL, NULL, SW_SHOWNORMAL);
     return (INT_PTR)r > 32;
 }

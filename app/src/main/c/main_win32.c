@@ -61,6 +61,30 @@ static float density_of(HWND h) {
     return 1.0f;
 }
 
+/* Pantallas que animan su figura con a->now y deben seguir recibiendo
+ * fotogramas. El resto sólo se redibuja con entrada del usuario, mientras
+ * hay una animación de estado (splash, toast, espera, exportación) o en el
+ * latido lento de estado de fondo. */
+static bool app_busy_animation(const App *a) {
+    if (!a) return false;
+    if (!a->splash_done || a->ai_waiting || a->onnx_waiting ||
+        a->refs_busy || a->mesh_spin || a->export_now ||
+        a->toast_t > 0.0f || a->sheet_t > 0.0f || a->atelier_timer_run)
+        return true;
+    switch (a->screen) {
+        case SC_STUDIO:
+        case SC_AI:
+        case SC_DIVERSITY:
+        case SC_GALLERY:
+        case SC_METHOD:
+        case SC_REVIEW:
+        case SC_AVATAR2D:
+            return true;
+        default:
+            return false;
+    }
+}
+
 static void resize_app(void) {
     RECT rc;
     GetClientRect(g_hwnd, &rc);
@@ -117,6 +141,11 @@ static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             break;
         case WM_CLOSE:
             g_running = false;
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT:
+            ValidateRect(h, NULL);
             return 0;
         case WM_DESTROY:
             PostQuitMessage(0);
@@ -252,10 +281,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
     }
 
     double last = plat_now();
+    double last_activity = last;
+    double next_heartbeat = 0.0;
     int frames = 0;
     while (g_running) {
         MSG msg;
+        bool had_msg = false;
         while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            had_msg = true;
             if (msg.message == WM_QUIT) {
                 g_running = false;
                 break;
@@ -265,6 +298,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         }
         if (!g_running) break;
         double now = plat_now();
+        if (had_msg) last_activity = now;
+        bool busy = app_busy_animation(g_app);
+        bool draw = selftest || busy || had_msg ||
+                    (now - last_activity < 0.35) || (now >= next_heartbeat);
+        if (!draw) {
+            Sleep(8);
+            continue;
+        }
         float dt = (float)(now - last);
         last = now;
         if (dt > 0.25f) dt = 0.25f;
@@ -278,6 +319,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
         app_render(g_app);
         gfx_end();
         present();
+        next_heartbeat = now + 0.5;
         if (selftest) {
             frames++;
             if (frames == 2) app_key(g_app, 112); /* F10: abre menú */

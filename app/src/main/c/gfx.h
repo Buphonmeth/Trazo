@@ -73,6 +73,7 @@ void gfx_set_font_texture(const uint8_t *alpha, int w, int h);
 
 /** @brief Color de limpieza en 0xRRGGBBAA. */
 void gfx_set_clear_color(uint32_t rgba);
+uint32_t gfx_get_clear_color(void);
 
 /** @brief Activa el recorte rectangular (píxeles de superficie). */
 void gfx_scissor(float x, float y, float w, float h);
