@@ -59,3 +59,7 @@
 - Capa PRODUCTO: corrección honesta del contrato; R5 permanece como restricción del usuario, no se sustituye por un proxy ni se declara validada.
 - Activo reutilizable: contratos v1.1 y bloqueo documentado.
 - ¿Se abandonó alguna parte necesaria del flujo? No.
+
+## Nota posterior (v1.2)
+
+El usuario precisó después: «r4 5 y 6 eran para cuando la figura se movia en varias regiones al mismo tiempo no son validas». La enmienda 1.1 queda superada: **R4, R5 y R6 se retiran del contrato vigente** por ser reglas de curvas multi-región; no reciben PASS/FAIL y **no bloquean** la validación de la base en esta versión. La regla que sigue vigente es R1–R3 (cualitativa); R7 sigue separado. Ver `docs/pasadas/2027-01-02_r4_r5_r6_retiradas_motor_actual.md` y `CONTRATO_TARGETS_R1_R6.md` v1.2.

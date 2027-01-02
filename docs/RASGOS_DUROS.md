@@ -86,29 +86,28 @@ Las referencias desnudas sirven para extraer los detalles anatómicos faltantes 
 
 La evidencia numérica/proxy y el estado de cada regla están en `docs/references/anatomy_targets/R1_R6_TARGETS.json`; la auditoría basal T3 en `T3_BASELINE_AUDIT.json`. R1–R3 siguen cualitativas sin target numérico aprobado; R4/R5 solo proxy hip/shoulder; R6 tiene discrepancia de normalización y no está validado. **Calibración de morphs bloqueada** hasta cerrar targets/tolerancias; no se aplicó ningún morph. Ver protocolo §29.
 
-## Contrato vigente desde 2027-01-02
+## Contrato vigente desde 2027-01-02 (v1.2)
 
-Los targets y criterios R1–R6 se separan de las metas del motor en
+Los targets ESTRICTAMENTE VIGENTES se separan de las metas del motor en
 [`CONTRATO_TARGETS_R1_R6.md`](CONTRATO_TARGETS_R1_R6.md), aprobado por el
 usuario junto con [`CONTRATO_HERRAMIENTA_T3_RGB_C.md`](CONTRATO_HERRAMIENTA_T3_RGB_C.md).
 El contrato de 2026-12-22 y `R1_R6_TARGETS.json` quedan como evidencia histórica
 de partida, no como el estado de aprobación vigente.
 
-- R1–R3: cualitativos con protocolo aprobado; sin target numérico inventado.
-- R4: prueba funcional directa de independencia de cintura; tolerancia ≤0,1 mm.
-- R5: regla multicurva (la cadera no puede ser el mayor crecimiento; glúteos,
-  muslos y pantorrillas no bajan >0,1 mm).
-- R6: target pose04/areola04_1 (0,777 / 0,637 / 0,7211) con tolerancias
-  ±0,03 / ±0,03 / ±0,05 y envolventes de referencia; sin `breast-dist-incr`
-  positivo.
+- R1–R3: **vigentes**, cualitativos con protocolo aprobado; sin target numérico
+  inventado.
+- R4, R5 y R6: **retirados del contrato vigente** por instrucción del usuario
+  (2027-01-02): «r4 5 y 6 eran para cuando la figura se movia en varias regiones
+  al mismo tiempo no son validas». Eran reglas de la línea de curvas
+  multi-región (6x/8x/10x/12x); no se evalúan, no reciben PASS/FAIL y no
+  bloquean la validación de la base en esta versión. Se conservan como
+  histórico en la tabla original de arriba y en `R1_R6_TARGETS.json`.
 
-Aprobar los targets no valida la base: R1–R6 siguen **no validados**, R7
+Aprobar los targets no valida la base: R1–R3 siguen **no validados**, R7
 0/368233 y `measurement_fit=false` hasta medirlos sobre la geometría final
 aprobada. Cualquier cambio exige nueva versión antes de medir.
 
-**Enmienda R5 (2027-01-02):** R5 sigue siendo regla dura, pero **no es
-evaluable con el motor C de foto ni con la meta actual** (una foto frontal, 15
-puntos, sin curvas 6x–12x ni medición 3D separada de glúteo/cadera). Queda
-**NO EVALUABLE / BLOQUEANTE** para la validación de la base hasta que exista un
-validador multicurva/3D aprobado. No se borra ni se rebaja R5; ver enmienda 1.1
-en `CONTRATO_TARGETS_R1_R6.md`.
+**Enmienda 1.2 (2027-01-02):** la enmienda 1.1 (R5 no evaluable/bloqueante)
+queda superada: R5, junto con R4 y R6, se retira del contrato vigente por ser
+reglas de movimiento multi-región. R7 sigue separado. Ver
+`CONTRATO_TARGETS_R1_R6.md` v1.2.
