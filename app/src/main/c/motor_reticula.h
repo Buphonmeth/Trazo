@@ -46,6 +46,8 @@ typedef struct MotorRegistroReticula MotorRegistroReticula;
 #define MOTOR_RETICULA_MIN_IOU 0.91f
 /* Umbral de eje dominante para clasificar vista horizontal (0,707 ≈ 45°). */
 #define MRET_VIEW_AXIS_THRESHOLD 0.707f
+/* Umbral de |cam_forward.x| para declarar un lado oculto en perfil/3-4. */
+#define MRET_OCCLUSION_AXIS_THRESHOLD 0.35f
 /* Tolerancia de horizonte para la normal de pose: solo se rechaza si
  * normal_pose · fwd > +MRET_HORIZON_TAU. Debe quedar en [0.05, 0.15]. */
 #ifndef MRET_HORIZON_TAU
@@ -60,6 +62,12 @@ enum {
     RET_BOTTOM = 1u << 3,
     RET_LEFT   = 1u << 4,
     RET_RIGHT  = 1u << 5
+};
+
+/* Lado del cuerpo oculto por la cámara. Son los mismos bits que view_mask. */
+enum {
+    MRET_VIEW_IZQUIERDA = RET_LEFT,
+    MRET_VIEW_DERECHA   = RET_RIGHT
 };
 
 /* Vista horizontal deducida de cam_forward. */
@@ -130,6 +138,9 @@ typedef struct {
     float err_obs_vert_px;
     float obs_covered_ratio;
     float mask_iou;           /**< IoU máscara observada vs silueta T3 renderizada */
+    float mask_iou_vis;       /**< IoU observado vs silueta T3 sin triángulos del lado oculto (diagnóstico) */
+    uint8_t occluded_side;    /**< 0, MRET_VIEW_IZQUIERDA o MRET_VIEW_DERECHA */
+    int inferred_by_sym;      /**< 1 si cam_forward indica perfil/3-4 con lado oculto */
 
     int edt_used_contour;
     int edt_used_verts;

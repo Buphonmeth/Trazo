@@ -74,6 +74,18 @@ static int reticula_camara_forward(const MotorT3Pose *pose, double fwd[3]) {
     return 1;
 }
 
+/* Lado del cuerpo que la cámara no ve cuando mira de perfil o tres cuartos.
+ * Convención del registro: fwd.x >= 0 mira desde -X y deja oculto RET_RIGHT;
+ * fwd.x <= 0 mira desde +X y deja oculto RET_LEFT. */
+static uint8_t ret_detect_occluded_side(const MotorT3Pose *pose) {
+    double fwd[3];
+    if (!pose || !pose->cam_3d) return 0;
+    if (!reticula_camara_forward(pose, fwd)) return 0;
+    if (fwd[0] >= (double)MRET_OCCLUSION_AXIS_THRESHOLD) return MRET_VIEW_DERECHA;
+    if (fwd[0] <= -(double)MRET_OCCLUSION_AXIS_THRESHOLD) return MRET_VIEW_IZQUIERDA;
+    return 0;
+}
+
 static int reticula_view_masks(const double fwd[3], uint8_t *allow_mask,
                                uint8_t *forbid_mask, int *view_id) {
     if (!fwd || !allow_mask || !forbid_mask || !view_id) return 0;
@@ -176,6 +188,53 @@ static int reticula_triangulo_estatico_permitido(const MotorRegistroReticula *re
     return reticula_nodo_estatico_permitido(reg, (uint32_t)a0, allow_mask, forbid_mask) &&
            reticula_nodo_estatico_permitido(reg, (uint32_t)a1, allow_mask, forbid_mask) &&
            reticula_nodo_estatico_permitido(reg, (uint32_t)a2, allow_mask, forbid_mask);
+}
+
+/* Marca los triángulos que pertenecen solo al lado oculto. Usa el view_mask
+ * por nodo del registro y su ancla al vértice kept; no supone que anchor sea
+ * la identidad. Devuelve NULL si no hay lado oculto o no hay registro útil. */
+static uint8_t *reticula_build_skip_tri(const MotorRegistroReticula *reg,
+                                        const MotorT3 *m, uint8_t occluded_side) {
+    if (!reg || !reg->loaded || !reg->view_mask || !m || !m->tris ||
+        !m->body_index || (uint32_t)m->n_kept != reg->n_nodes || m->n_kept == 0 ||
+        m->n_tris == 0 || occluded_side == 0) return NULL;
+    uint8_t vis_side = (occluded_side == MRET_VIEW_IZQUIERDA)
+                           ? MRET_VIEW_DERECHA : MRET_VIEW_IZQUIERDA;
+    size_t nk = (size_t)m->n_kept;
+    int32_t *node_of_kept = (int32_t *)malloc(nk * sizeof(int32_t));
+    if (!node_of_kept) return NULL;
+    for (size_t i = 0; i < nk; ++i) node_of_kept[i] = -1;
+    for (uint32_t i = 0; i < reg->n_nodes; ++i) {
+        uint32_t a = reg->anchor[i];
+        if (a >= nk) { free(node_of_kept); return NULL; }
+        node_of_kept[a] = (int32_t)i;
+    }
+    uint8_t *skip = (uint8_t *)calloc((size_t)m->n_tris, 1);
+    if (!skip) { free(node_of_kept); return NULL; }
+    int any = 0;
+    for (uint32_t ti = 0; ti < m->n_tris; ++ti) {
+        size_t tb = (size_t)ti * 3u;
+        uint32_t u0 = (uint32_t)m->tris[tb + 0];
+        uint32_t u1 = (uint32_t)m->tris[tb + 1];
+        uint32_t u2 = (uint32_t)m->tris[tb + 2];
+        if (u0 >= m->n_verts || u1 >= m->n_verts || u2 >= m->n_verts) continue;
+        int32_t a0 = m->body_index[u0];
+        int32_t a1 = m->body_index[u1];
+        int32_t a2 = m->body_index[u2];
+        if (a0 < 0 || a1 < 0 || a2 < 0 || (uint32_t)a0 >= nk ||
+            (uint32_t)a1 >= nk || (uint32_t)a2 >= nk) continue;
+        int32_t n0 = node_of_kept[a0], n1 = node_of_kept[a1], n2 = node_of_kept[a2];
+        if (n0 < 0 || n1 < 0 || n2 < 0) continue;
+        uint8_t mm = (uint8_t)(reg->view_mask[n0] | reg->view_mask[n1] |
+                               reg->view_mask[n2]);
+        if ((mm & occluded_side) != 0 && (mm & vis_side) == 0) {
+            skip[ti] = 1;
+            any = 1;
+        }
+    }
+    free(node_of_kept);
+    if (!any) { free(skip); return NULL; }
+    return skip;
 }
 
 static int reticula_normales_pose(const MotorT3 *m, const float *body,
@@ -1449,6 +1508,8 @@ int motor_reticula_build(MotorReticula *r,
     r->view_id = view_id;
     r->view_allow_mask = view_allow;
     r->view_forbid_mask = view_forbid;
+    r->occluded_side = ret_detect_occluded_side(pose);
+    r->inferred_by_sym = (r->occluded_side != 0);
 
     r->mask = build_mask(rgba, w, h, joints_px, &r->mask_pixels);
     if (!r->mask || r->mask_pixels < 16) { motor_reticula_free(r); return 0; }
@@ -1669,6 +1730,27 @@ int motor_reticula_build(MotorReticula *r,
             if (r->mask[i] || t3sil[i]) ++uni;
         }
         r->mask_iou = uni ? (float)((double)inter / (double)uni) : 0.0f;
+    }
+    /* IoU diagnóstico sobre la silueta T3 sin los triángulos del lado oculto.
+     * No cambia mask_iou ni las puertas: se conserva el IoU global bruto. */
+    r->mask_iou_vis = r->mask_iou;
+    if (r->occluded_side != 0) {
+        uint8_t *skip_tri = reticula_build_skip_tri(reg, m, r->occluded_side);
+        if (skip_tri) {
+            uint8_t *t3sil_vis = (uint8_t *)malloc((size_t)w * (size_t)h);
+            if (t3sil_vis &&
+                motor_t3_render_silhouette_ex(m, pose, w, h, t3sil_vis, NULL, skip_tri)) {
+                size_t inter_v = 0, uni_v = 0;
+                size_t np = (size_t)w * (size_t)h;
+                for (size_t i = 0; i < np; ++i) {
+                    if (r->mask[i] && t3sil_vis[i]) ++inter_v;
+                    if (r->mask[i] || t3sil_vis[i]) ++uni_v;
+                }
+                r->mask_iou_vis = uni_v ? (float)((double)inter_v / (double)uni_v) : 0.0f;
+            }
+            free(t3sil_vis);
+            free(skip_tri);
+        }
     }
     out3 = outside_region(t3mask, w, h);
     if (!out3) goto done;
@@ -2117,7 +2199,8 @@ int motor_reticula_write(const MotorReticula *r, const char *dir) {
                "  \"contour_obs_pairs\": %d, \"contour_obs_rms_px\": %.4f,\n"
                "  \"surface_pairs\": %d, \"surface_rms_px\": %.4f,\n"
                "  \"outside_pairs\": %d, \"outside_gap_rms_px\": %.4f,\n"
-               "  \"obs_covered_ratio\": %.4f, \"mask_iou\": %.4f, \"edt_used_contour\": %d, "
+               "  \"obs_covered_ratio\": %.4f, \"mask_iou\": %.4f, "
+               "\"mask_iou_vis\": %.4f, \"occluded_side\": %u, \"inferred_by_sym\": %d, \"edt_used_contour\": %d, "
                "\"edt_used_verts\": %d, \"edt_ok\": %d, \"view_filter_active\": %d, "
                "\"view_id\": %d, \"view_mode\": \"%s\", \"view_allow_mask\": %u, "
                "\"view_forbid_mask\": %u, \"horizon_tau\": %.2f,\n  \"uses_ai\": false,\n"
@@ -2127,6 +2210,7 @@ int motor_reticula_write(const MotorReticula *r, const char *dir) {
             (double)r->err_joints_px, n1, (double)r->err_t3_to_obs_px, n2,
             (double)r->err_obs_to_t3_px, n3, (double)r->err_obs_surf_px, n4,
             (double)r->err_obs_vert_px, (double)r->obs_covered_ratio, (double)r->mask_iou,
+            (double)r->mask_iou_vis, (unsigned)r->occluded_side, r->inferred_by_sym,
             r->edt_used_contour, r->edt_used_verts, r->edt_ok, r->view_filter_active,
             r->view_id, motor_reticula_view_name(r->view_id),
             (unsigned)r->view_allow_mask, (unsigned)r->view_forbid_mask,

@@ -70,6 +70,10 @@ typedef struct MotorInferenciaMorfos {
     float pose_quality;               /* calidad provisional de la pose */
     float reticle_coverage;           /* cobertura observada de la retícula */
     float reticle_mask_iou;           /* IoU máscara observada/silueta T3 */
+    float mask_iou_vis;               /* IoU observado/silueta T3 visible (diagnóstico) */
+    uint8_t occluded_side;            /* 0, MRET_VIEW_IZQUIERDA o MRET_VIEW_DERECHA */
+    int inferred_by_symmetry;         /* 1 si el lado oculto se apoya en simetría L/R */
+    float sym_delta_max;              /* máxima |w_L - w_R| propuesta en pares simétricos */
     char pose_reject[96];             /* motivo de rechazo de la pose, si lo hay */
     float contour_rms_before_px;
     float contour_rms_after_px;

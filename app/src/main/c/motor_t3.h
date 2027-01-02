@@ -179,6 +179,12 @@ void motor_t3_pose_project(const MotorT3Pose *p, float x, float y, float z,
  *  una foto ni sustituye al gate de silueta. */
 int motor_t3_render_silhouette(const MotorT3 *m, const MotorT3Pose *p,
                                int w, int h, uint8_t *mask, float *depth);
+/** Igual que motor_t3_render_silhouette, pero omite los triángulos con
+ *  skip_tri[ti] != 0 (p. ej. el lado oculto por la cámara). skip_tri puede
+ *  ser NULL; si no lo es, debe tener m->n_tris entradas. */
+int motor_t3_render_silhouette_ex(const MotorT3 *m, const MotorT3Pose *p,
+                                  int w, int h, uint8_t *mask, float *depth,
+                                  const uint8_t *skip_tri);
 
 /** Carga el binario, evalúa estado actual y una dosis, compara con Blender. Devuelve 1 si OK. */
 int motor_t3_autotest(const char *path);

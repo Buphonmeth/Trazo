@@ -1196,9 +1196,12 @@ void motor_t3_project(const MotorT3 *m, float x, float y, float z, float *px, fl
 
 /* Silueta geométrica con z-buffer. No usa culling por normal: cualquier cara
  * puede cubrir, pero la profundidad decide qué queda visible. Es la verdad de
- * render para el banco sintético; no es una máscara de foto real. */
-int motor_t3_render_silhouette(const MotorT3 *m, const MotorT3Pose *p,
-                               int w, int h, uint8_t *mask, float *depth) {
+ * render para el banco sintético; no es una máscara de foto real. skip_tri
+ * permite omitir triángulos (p. ej. el lado oculto) sin cambiar la z-buffer
+ * ni la proyección: solo deja de dibujarlos. */
+int motor_t3_render_silhouette_ex(const MotorT3 *m, const MotorT3Pose *p,
+                                  int w, int h, uint8_t *mask, float *depth,
+                                  const uint8_t *skip_tri) {
     if (!m || !p || !mask || w <= 0 || h <= 0 || !m->body_rest ||
         !m->body_index || !m->tris || m->n_kept == 0) return 0;
     size_t n = (size_t)w * (size_t)h;
@@ -1231,6 +1234,7 @@ int motor_t3_render_silhouette(const MotorT3 *m, const MotorT3Pose *p,
     if (fn < 0.5) goto done;
 
     for (uint32_t ti = 0; ti < m->n_tris; ++ti) {
+        if (skip_tri && skip_tri[ti]) continue;
         int32_t a0 = m->body_index[m->tris[(size_t)ti * 3 + 0]];
         int32_t a1 = m->body_index[m->tris[(size_t)ti * 3 + 1]];
         int32_t a2 = m->body_index[m->tris[(size_t)ti * 3 + 2]];
@@ -1279,6 +1283,11 @@ done:
     free(body); free(px);
     if (own_depth) free(dbuf);
     return ok;
+}
+
+int motor_t3_render_silhouette(const MotorT3 *m, const MotorT3Pose *p,
+                               int w, int h, uint8_t *mask, float *depth) {
+    return motor_t3_render_silhouette_ex(m, p, w, h, mask, depth, NULL);
 }
 
 static int pose_autotest(const MotorT3 *m) {

@@ -359,6 +359,10 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
     out->pose_quality = pose->quality;
     out->reticle_coverage = r->obs_covered_ratio;
     out->reticle_mask_iou = r->mask_iou;
+    out->mask_iou_vis = r->mask_iou_vis;
+    out->occluded_side = r->occluded_side;
+    out->inferred_by_symmetry = 0;
+    out->sym_delta_max = 0.0f;
     snprintf(out->pose_reject, sizeof(out->pose_reject), "%s",
              pose->reject_reason[0] ? pose->reject_reason : "");
     out->section_mask = section_mask;
@@ -600,9 +604,16 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
      * En la pasada fina (min_entry_iou >= 0.70) alpha=0.35; en otras 0.15.
      * Peso = alpha * media aritmética de diag_orig[j] y diag_orig[l], con
      * piso 18.0. Solo actúa si la lista activa contiene pares l-/r-; la
-     * primera pasada (solo measure-*) no los incluye. */
+     * primera pasada (solo measure-*) no los incluye. Si la cámara marca un
+     * lado oculto (r->inferred_by_sym), el alpha se duplica y el piso pasa a
+     * 25.0 para que la extremidad oculta herede la dosis del lado visible. */
+    int sym_jl[MINF_MAX_KEYS], sym_jr[MINF_MAX_KEYS];
+    int n_sym = 0;
     {
         const double sym_alpha = (min_entry_iou >= 0.70f) ? 0.35 : 0.15;
+        const int sym_boost = (r->inferred_by_sym != 0);
+        const double sym_alpha_eff = sym_boost ? sym_alpha * 2.0 : sym_alpha;
+        const double sym_floor = sym_boost ? 25.0 : 18.0;
         for (int j = 0; j < n_keys; ++j) {
             if (strncmp(out->key_name[j], "l-", 2) != 0) continue;
             const char *suffix = out->key_name[j] + 2;
@@ -610,8 +621,8 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
                 if (strncmp(out->key_name[l], "r-", 2) != 0) continue;
                 if (strcmp(out->key_name[l] + 2, suffix) != 0) continue;
                 double diag_avg = 0.5 * (diag_orig[j] + diag_orig[l]);
-                double sym_w = sym_alpha * diag_avg;
-                if (sym_w < 18.0) sym_w = 18.0;
+                double sym_w = sym_alpha_eff * diag_avg;
+                if (sym_w < sym_floor) sym_w = sym_floor;
                 double diff0 = (double)out->current[j] - (double)out->current[l];
                 H[j][j] += sym_w;
                 H[l][l] += sym_w;
@@ -619,8 +630,14 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
                 H[l][j] -= sym_w;
                 g[j] -= sym_w * diff0;
                 g[l] += sym_w * diff0;
+                if (n_sym < MINF_MAX_KEYS) {
+                    sym_jl[n_sym] = j;
+                    sym_jr[n_sym] = l;
+                    n_sym++;
+                }
             }
         }
+        if (n_sym > 0 && sym_boost) out->inferred_by_symmetry = 1;
     }
     double dmin = 1e300, dmax = 0.0;
     for (int j = 0; j < n_keys; ++j) {
@@ -661,6 +678,14 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
         out->delta[j] = (float)(val - out->current[j]);
         out->at_bound[j] = val <= (double)lo[j] + 1e-7 ? -1 :
                            (val >= (double)hi[j] - 1e-7 ? 1 : 0);
+    }
+    {
+        float max_sd = 0.0f;
+        for (int sp = 0; sp < n_sym; ++sp) {
+            float d = fabsf(out->proposed[sym_jl[sp]] - out->proposed[sym_jr[sp]]);
+            if (d > max_sd) max_sd = d;
+        }
+        out->sym_delta_max = max_sd;
     }
 
     memcpy(values, m->key_values, (size_t)m->n_keys * sizeof(float));
@@ -881,7 +906,9 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
                "  \"n_keys\": %d, \"lambda\": %.6f, \"section_mask\": %u, \"n_constraints\": %d,\n"
                "  \"max_err_px\": %.6f, \"min_entry_iou\": %.6f, \"min_improve_pct\": %.6f, \"use_smooth_contour\": %d,\n"
                "  \"pose_rms_px\": %.6f, \"pose_ok\": %d, \"pose_quality\": %.6f, "
-               "\"reticle_coverage\": %.6f, \"reticle_mask_iou\": %.6f, \"pose_reject\": \"%s\",\n"
+               "\"reticle_coverage\": %.6f, \"reticle_mask_iou\": %.6f, "
+               "\"mask_iou_vis\": %.6f, \"occluded_side\": %u, \"inferred_by_symmetry\": %d, "
+               "\"sym_delta_max\": %.6f, \"pose_reject\": \"%s\",\n"
                "  \"contour_rms_before_px\": %.6f, "
                "\"contour_rms_after_px\": %.6f, \"improvement_pct\": %.4f,\n"
                "  \"contour_rms_unweighted_before_px\": %.6f, \"contour_rms_unweighted_after_px\": %.6f,\n"
@@ -895,7 +922,9 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
             (double)out->min_improve_pct, out->use_smooth_contour,
             (double)out->pose_rms_px, out->pose_ok,
             (double)out->pose_quality, (double)out->reticle_coverage,
-            (double)out->reticle_mask_iou, out->pose_reject,
+            (double)out->reticle_mask_iou, (double)out->mask_iou_vis,
+            (unsigned)out->occluded_side, out->inferred_by_symmetry,
+            (double)out->sym_delta_max, out->pose_reject,
             (double)out->contour_rms_before_px, (double)out->contour_rms_after_px,
             (double)out->improvement_pct,
             (double)out->contour_rms_unweighted_before_px, (double)out->contour_rms_unweighted_after_px,
@@ -916,7 +945,7 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
                 (double)out->rho_depth[i], (double)out->depth_penalty_diag[i],
                 i + 1 < out->n_keys ? "," : "");
     }
-    fprintf(f, "  ],\n  \"limits\": \"Prototipo de inferencia de morfos por contorno 2D frontal. default=CP4 acotado a muslo y pantorrilla (secciones 11..14, error <=25 px, pose RMS <=15, reticula estandar cobertura >=75 %% e IoU >=0.91). complexion usa claves reales de tronco/cadera/hombros/piernas y permite una entrada hipotetica con IoU >=0.52 solo si pose.ok y cobertura pasan; exige mejora >=5.0 %%. fine es la segunda pasada de complexion con lambda 0.015, max_err 45 px, entrada IoU >=0.70 y mejora >=2.0 %%; usa el contorno observado suavizado (Taubin, 4 iteraciones) para los pares type 1 y las claves pareadas l-/r- de extremidad (upperleg, lowerleg, upperarm) con penalizacion de simetria bilateral escalada a diag_orig (media aritmetica de ambos, alpha 0.35 en la fina y 0.15 en otras pasadas, piso 18.0); la primera pasada (solo measure-*) y el refinador conservan el objetivo de pixel. La validacion posterior en la app usa 1.2 %% para la pasada fina y 2.0 %% para las demas, permite una caida de IoU de hasta 0.002 en la fina y puede revertir. La puerta 0.72 es solo para foto real con pose.ok y cobertura >=0.75; los autotests sinteticos y el motor conservan 0.91. La fase 4B anade a la diagonal lambda*alpha_depth*rho_depth; rho_depth se calcula desde body_key_deltas sobre kept y el eje oculto es Y en frontal/trasera/2D y X en perfil o cuando fwd.x domina. No aplica al modelo canonico, no guarda blend, no hace rerender externo ni validacion CP6. Los umbrales no estan calibrados en foto real ni sustituyen CP2.\"\n}\n");
+    fprintf(f, "  ],\n  \"limits\": \"Prototipo de inferencia de morfos por contorno 2D frontal. default=CP4 acotado a muslo y pantorrilla (secciones 11..14, error <=25 px, pose RMS <=15, reticula estandar cobertura >=75 %% e IoU >=0.91). complexion usa claves reales de tronco/cadera/hombros/piernas y permite una entrada hipotetica con IoU >=0.52 solo si pose.ok y cobertura pasan; exige mejora >=5.0 %%. fine es la segunda pasada de complexion con lambda 0.015, max_err 45 px, entrada IoU >=0.70 y mejora >=2.0 %%; usa el contorno observado suavizado (Taubin, 4 iteraciones) para los pares type 1 y las claves pareadas l-/r- de extremidad (upperleg, lowerleg, upperarm) con penalizacion de simetria bilateral escalada a diag_orig (media aritmetica de ambos, alpha 0.35 en la fina y 0.15 en otras pasadas, piso 18.0); la primera pasada (solo measure-*) y el refinador conservan el objetivo de pixel. La validacion posterior en la app usa 1.2 %% para la pasada fina y 2.0 %% para las demas, permite una caida de IoU de hasta 0.002 en la fina y puede revertir. La puerta 0.72 es solo para foto real con pose.ok y cobertura >=0.75; los autotests sinteticos y el motor conservan 0.91. La fase 4B anade a la diagonal lambda*alpha_depth*rho_depth; rho_depth se calcula desde body_key_deltas sobre kept y el eje oculto es Y en frontal/trasera/2D y X en perfil o cuando fwd.x domina. El campo mask_iou_vis es diagnostico y no sustituye a mask_iou ni a los umbrales. Si hay lado oculto (cam_forward.x con modulo >= 0.35), el acoplamiento de simetria l-/r- duplica su alpha (piso 25.0) y inferred_by_symmetry indica que hubo pares simetricos; sym_delta_max es la maxima diferencia propuesta entre l- y r-. No aplica al modelo canonico, no guarda blend, no hace rerender externo ni validacion CP6. Los umbrales no estan calibrados en foto real ni sustituyen CP2.\"\n}\n");
     fclose(f);
     return 1;
 }

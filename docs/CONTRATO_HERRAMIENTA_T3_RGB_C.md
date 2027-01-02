@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.3 (retirada R1–R6 del contrato vigente)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. R7 sigue separado.
+- **Versión:** 1.4 (integración de IoU visible y simetría con lado oculto; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -24,9 +24,9 @@
 ## 3. Salidas
 
 - Pose y cámara: `ok`, RMS, máximo, `quality`, `depth_ambiguity`, motivo de rechazo.
-- Máscara/reticula observada, cobertura, pares y silueta T3; IoU global y por 17 regiones.
+- Máscara/reticula observada, cobertura, pares y silueta T3; IoU global `mask_iou` (puerta) y `mask_iou_vis` (diagnóstico de la parte visible) y por 17 regiones.
 - Medida por triángulo, inferencia de morphs y resultado de `apply_validate` (aplicado, rollback o abstención).
-- Propuesta JSON/CSV y, si se aplica, candidato derivado con rig/UV/morphs y bin/manifiesto/registro coherentes.
+- Propuesta JSON/CSV con `mask_iou_vis`, `occluded_side`, `inferred_by_symmetry` y `sym_delta_max`, y, si se aplica, candidato derivado con rig/UV/morphs y bin/manifiesto/registro coherentes.
 - Publicación de claves en `Local\TrazoBlenderSync`; el add-on de Blender las lee.
 
 ## 4. Criterios de aceptación de la herramienta
@@ -81,6 +81,14 @@
 - El T3 oficial de **vídeo real** (T2 v2 real → T3) sigue su propio contrato del plan; este documento no lo sustituye.
 - **R1–R6 anatómicos retirados del contrato vigente:** son reglas históricas (R1–R3 de la línea de referencia anterior al motor C; R4–R6 de curvas multi-región). Una foto frontal con 15 puntos no las evalúa. No se usan como PASS/FAIL ni como bloqueo; **R7** sigue separado.
 
+## 4.b Nota de versión 1.4 — integración del motor C (2027-01-02)
+
+- Por instrucción del usuario se integraron en el motor C: detección de lado oculto por `cam_forward` (umbral 0,35), `mask_iou_vis` (IoU diagnóstico contra la silueta T3 sin triángulos del lado oculto), campos `occluded_side`, `inferred_by_symmetry` y `sym_delta_max`, y refuerzo del acoplamiento de simetría L/R cuando hay lado oculto (alpha ×2 y piso 25,0 en la pasada fina; 0,30 y piso 25,0 en otras).
+- **`mask_iou` global, cobertura, pose, IoU de entrada y todos los umbrales quedan sin cambio.** `mask_iou_vis` es diagnóstico y no sustituye la puerta; la app sigue decidiendo por `mask_iou`.
+- La simetría inferida es un prior L/R etiquetado, no evidencia de la parte oculta ni validación anatómica; la inferencia sigue siendo de una foto. La validación de perfiles/3-4 y la matriz con holdout siguen pendientes.
+- App recompilada: `dist/AvatarTrainingSuite.exe`, SHA `E9270BB4…`.
+- Estado: T3 **NO APROBADO**, `measurement_fit=false`, R7 0/368233.
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -91,7 +99,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6) y 1.3 (R1–R3) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3) y 1.4 (integración de IoU visible y simetría con lado oculto) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
