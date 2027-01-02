@@ -86,3 +86,7 @@
 - Capa PRODUCTO: canal de sincronización en vivo de las shape keys T3 entre la app C y Blender; add-on con timer y `mmap`.
 - Activo reutilizable: módulo C de publicación de cualquier vector de claves, llamadas en la vista previa/sliders de la app y add-on de Blender instalado/habilitado.
 - ¿Se abandonó alguna parte necesaria del flujo? No; la prueba GUI y la cadencia real de 60 FPS quedan pendientes.
+
+## Nota de limpieza (misma fecha)
+
+Tras esta pasada se retiraron las dos herramientas que quedaron completamente reemplazadas: `tools/blender_sync_apply.py` (lector/aplicador puntual, sustituido por el add-on `tools/trazo_blender_sync.py`) y `tests/host/blender_sync_publish.c` (publicador autónomo, sustituido por `photo_blender_sync_publish` dentro de la app). El detalle está en `2027-01-02_t3rgb_limpieza_herramientas_reemplazadas.md`.
