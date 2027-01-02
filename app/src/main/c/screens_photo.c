@@ -1333,6 +1333,134 @@ static void photo_json_escape(const char *in, char *out, size_t cap) {
     out[n] = 0;
 }
 
+static int photo_mask_at(const uint8_t *mask, int w, int h, float x, float y) {
+    if (!mask || w <= 0 || h <= 0) return 0;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    if (ix < 0 || ix >= w || iy < 0 || iy >= h) return 0;
+    return mask[(size_t)iy * (size_t)w + (size_t)ix] ? 1 : 0;
+}
+
+static float photo_mask_distance(const uint8_t *mask, int w, int h,
+                                 float x, float y, int max_radius) {
+    if (photo_mask_at(mask, w, h, x, y)) return 0.0f;
+    float best = (float)max_radius + 1.0f;
+    int cx = (int)floorf(x), cy = (int)floorf(y);
+    for (int dy = -max_radius; dy <= max_radius; ++dy) {
+        for (int dx = -max_radius; dx <= max_radius; ++dx) {
+            int ix = cx + dx, iy = cy + dy;
+            if (ix < 0 || ix >= w || iy < 0 || iy >= h) continue;
+            if (!mask[(size_t)iy * (size_t)w + (size_t)ix]) continue;
+            float d = hypotf((float)(ix + 0.5f) - x, (float)(iy + 0.5f) - y);
+            if (d < best) best = d;
+        }
+    }
+    return best;
+}
+
+/* Comprueba si las 15 articulaciones caen dentro de la máscara observada real
+ * y de la silueta T3. No usa la triangulación observada (puede dejar huecos). */
+static void photo_write_articulaciones_mascara(const char *dir) {
+    if (!dir || !g_rc_ready || !g_pose_rc_valid || !g_motor_ready ||
+        !g_reticula.mask) return;
+    int w = g_reticula.w, h = g_reticula.h;
+    uint8_t *t3sil = (uint8_t *)calloc((size_t)w * (size_t)h, 1);
+    int t3ok = t3sil && motor_t3_render_silhouette(&g_motor, &g_pose_rc, w, h,
+                                                   t3sil, NULL);
+    char path[1400];
+    snprintf(path, sizeof(path), "%s\\ARTICULACIONES_MASCARA.json", dir);
+    FILE *f = fopen(path, "wb");
+    if (!f) { free(t3sil); return; }
+    char esc[2048];
+    photo_json_escape(g_rc_photo, esc, sizeof(esc));
+    fprintf(f, "{\n  \"schema\": \"trazo.articulaciones_mascara/1\",\n");
+    fprintf(f, "  \"image\": \"%s\", \"width\": %d, \"height\": %d,\n",
+            esc, w, h);
+    fprintf(f, "  \"t3_silhouette_available\": %d, \"arm_joint_indices\": "
+               "[3, 4, 5, 6, 7, 8],\n", t3ok ? 1 : 0);
+    fprintf(f, "  \"joints\": [\n");
+    int arm_obs_out_obs = 0, arm_obs_out_t3 = 0;
+    int arm_t3_out_obs = 0, arm_t3_out_t3 = 0;
+    for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
+        float ox = g_rc_joints[j][0], oy = g_rc_joints[j][1];
+        float tx = 0.0f, ty = 0.0f;
+        motor_t3_pose_project(&g_pose_rc, g_pose_rc.joints[j][0],
+                              g_pose_rc.joints[j][1], g_pose_rc.joints[j][2],
+                              &tx, &ty);
+        int oo = photo_mask_at(g_reticula.mask, w, h, ox, oy);
+        int ot = t3ok ? photo_mask_at(t3sil, w, h, ox, oy) : -1;
+        int to = photo_mask_at(g_reticula.mask, w, h, tx, ty);
+        int tt = t3ok ? photo_mask_at(t3sil, w, h, tx, ty) : -1;
+        if (j >= 3 && j <= 8) {
+            if (!oo) arm_obs_out_obs++;
+            if (ot == 0) arm_obs_out_t3++;
+            if (!to) arm_t3_out_obs++;
+            if (tt == 0) arm_t3_out_t3++;
+        }
+        float obs_mask_d = photo_mask_distance(g_reticula.mask, w, h, ox, oy, 32);
+        float t3_obs_mask_d = photo_mask_distance(g_reticula.mask, w, h, tx, ty, 32);
+        float obs_t3_d = t3ok ? photo_mask_distance(t3sil, w, h, ox, oy, 32) : -1.0f;
+        float t3_t3_d = t3ok ? photo_mask_distance(t3sil, w, h, tx, ty, 32) : -1.0f;
+        fprintf(f, "    {\"index\": %d, \"name\": \"%s\", "
+                   "\"observed\": [%.3f, %.3f], \"t3\": [%.3f, %.3f], "
+                   "\"error_px\": %.3f, "
+                   "\"inside_observed_mask\": %d, "
+                   "\"observed_point_inside_t3\": %d, "
+                   "\"t3_point_inside_observed\": %d, "
+                   "\"t3_point_inside_t3\": %d, "
+                   "\"observed_mask_distance_px\": %.3f, "
+                   "\"observed_point_t3_distance_px\": %.3f, "
+                   "\"t3_point_observed_mask_distance_px\": %.3f, "
+                   "\"t3_point_t3_distance_px\": %.3f}%s\n",
+                j, joint_names[j], (double)ox, (double)oy, (double)tx, (double)ty,
+                (double)hypotf(tx - ox, ty - oy), oo, ot, to, tt,
+                (double)obs_mask_d, (double)obs_t3_d,
+                (double)t3_obs_mask_d, (double)t3_t3_d,
+                j + 1 < MOTOR_T3_NJOINTS ? "," : "");
+    }
+    fprintf(f, "  ],\n  \"arm_observed_points_outside_observed_mask\": %d,\n"
+               "  \"arm_observed_points_outside_t3_silhouette\": %d,\n"
+               "  \"arm_t3_points_outside_observed_mask\": %d,\n"
+               "  \"arm_t3_points_outside_t3_silhouette\": %d\n}\n",
+            arm_obs_out_obs, arm_obs_out_t3, arm_t3_out_obs, arm_t3_out_t3);
+    fclose(f);
+
+    snprintf(path, sizeof(path), "%s\\ARTICULACIONES_MASCARA.csv", dir);
+    f = fopen(path, "wb");
+    if (f) {
+        fprintf(f, "index,name,observed_x,observed_y,t3_x,t3_y,error_px,"
+                   "inside_observed_mask,observed_point_inside_t3,"
+                   "t3_point_inside_observed,t3_point_inside_t3,"
+                   "observed_mask_distance_px,observed_point_t3_distance_px,"
+                   "t3_point_observed_mask_distance_px,t3_point_t3_distance_px\n");
+        for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
+            float ox = g_rc_joints[j][0], oy = g_rc_joints[j][1];
+            float tx = 0.0f, ty = 0.0f;
+            motor_t3_pose_project(&g_pose_rc, g_pose_rc.joints[j][0],
+                                  g_pose_rc.joints[j][1], g_pose_rc.joints[j][2],
+                                  &tx, &ty);
+            int oo = photo_mask_at(g_reticula.mask, w, h, ox, oy);
+            int ot = t3ok ? photo_mask_at(t3sil, w, h, ox, oy) : -1;
+            int to = photo_mask_at(g_reticula.mask, w, h, tx, ty);
+            int tt = t3ok ? photo_mask_at(t3sil, w, h, tx, ty) : -1;
+            float obs_mask_d = photo_mask_distance(g_reticula.mask, w, h, ox, oy, 32);
+            float t3_obs_mask_d = photo_mask_distance(g_reticula.mask, w, h, tx, ty, 32);
+            float obs_t3_d = t3ok ? photo_mask_distance(t3sil, w, h, ox, oy, 32) : -1.0f;
+            float t3_t3_d = t3ok ? photo_mask_distance(t3sil, w, h, tx, ty, 32) : -1.0f;
+            fprintf(f, "%d,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f\n",
+                    j, joint_names[j], (double)ox, (double)oy, (double)tx, (double)ty,
+                    (double)hypotf(tx - ox, ty - oy), oo, ot, to, tt,
+                    (double)obs_mask_d, (double)obs_t3_d,
+                    (double)t3_obs_mask_d, (double)t3_t3_d);
+        }
+        fclose(f);
+    }
+    printf("ARTICULACIONES_MASCARA_OK obs_out_obs=%d obs_out_t3=%d "
+           "t3_out_obs=%d t3_out_t3=%d t3_silhouette=%d\n",
+           arm_obs_out_obs, arm_obs_out_t3, arm_t3_out_obs, arm_t3_out_t3,
+           t3ok ? 1 : 0);
+    free(t3sil);
+}
+
 /* Diagnóstico de solo lectura: explica el mask_iou por las 17 secciones
  * anatómicas de la retícula. Se escribe automáticamente al medir una foto. */
 static void photo_write_iou_regions(void) {
@@ -1542,6 +1670,7 @@ static void photo_write_iou_regions(void) {
            obs_valid ? obx1 : -1, obs_valid ? oby1 : -1,
            t3_valid ? tbx0 : -1, t3_valid ? tby0 : -1,
            t3_valid ? tbx1 : -1, t3_valid ? tby1 : -1);
+    photo_write_articulaciones_mascara(dir);
 }
 
 /* Escribe el resultado del último ajuste de pose, aceptado o rechazado, sin
