@@ -1357,11 +1357,30 @@ static void photo_write_iou_regions(void) {
     for (int s = 0; s < MRET_SECTIONS; ++s)
         mismatch_sum += reg[s].observed_outside_t3_px + reg[s].t3_extra_px;
     int matches = fabs(g_iou - (double)g_reticula.mask_iou) < 1e-5;
+    int ow = g_reticula.w, oh = g_reticula.h;
+    int obx0 = ow, oby0 = oh, obx1 = -1, oby1 = -1;
+    int tbx0 = ow, tby0 = oh, tbx1 = -1, tby1 = -1;
+    for (int s = 0; s < MRET_SECTIONS; ++s) {
+        MotorReticulaIouRegion *o = &reg[s];
+        if (o->observed_px > 0) {
+            if (o->observed_x0 < obx0) obx0 = o->observed_x0;
+            if (o->observed_y0 < oby0) oby0 = o->observed_y0;
+            if (o->observed_x1 > obx1) obx1 = o->observed_x1;
+            if (o->observed_y1 > oby1) oby1 = o->observed_y1;
+        }
+        if (o->t3_px > 0) {
+            if (o->t3_x0 < tbx0) tbx0 = o->t3_x0;
+            if (o->t3_y0 < tby0) tby0 = o->t3_y0;
+            if (o->t3_x1 > tbx1) tbx1 = o->t3_x1;
+            if (o->t3_y1 > tby1) tby1 = o->t3_y1;
+        }
+    }
+    int obs_valid = obx1 >= 0, t3_valid = tbx1 >= 0;
 
     snprintf(path, sizeof(path), "%s\\IOU_REGIONES.json", dir);
     FILE *f = fopen(path, "wb");
     if (!f) return;
-    fprintf(f, "{\n  \"schema\": \"trazo.iou_regiones/1\",\n");
+    fprintf(f, "{\n  \"schema\": \"trazo.iou_regiones/2\",\n");
     fprintf(f, "  \"image\": \"%s\", \"width\": %d, \"height\": %d,\n",
             esc, g_reticula.w, g_reticula.h);
     fprintf(f, "  \"reticle_mask_iou\": %.6f, \"global_iou\": %.6f, "
@@ -1373,6 +1392,21 @@ static void photo_write_iou_regions(void) {
                "\"mismatch_share\": %.6f},\n",
             gb, gt, gi, gu, gb - gi, gt - gi,
             gu > 0 ? (double)(mismatch_sum) / (double)gu : 0.0);
+    fprintf(f, "  \"bounds\": {\"observed_bbox\": [%d, %d, %d, %d], "
+               "\"t3_bbox\": [%d, %d, %d, %d], "
+               "\"observed_touches_top\": %d, \"observed_touches_bottom\": %d, "
+               "\"observed_touches_left\": %d, \"observed_touches_right\": %d, "
+               "\"t3_touches_top\": %d, \"t3_touches_bottom\": %d, "
+               "\"t3_touches_left\": %d, \"t3_touches_right\": %d, "
+               "\"t3_clipped_to_image\": 1},\n",
+            obs_valid ? obx0 : -1, obs_valid ? oby0 : -1,
+            obs_valid ? obx1 : -1, obs_valid ? oby1 : -1,
+            t3_valid ? tbx0 : -1, t3_valid ? tby0 : -1,
+            t3_valid ? tbx1 : -1, t3_valid ? tby1 : -1,
+            obs_valid && oby0 == 0, obs_valid && oby1 == oh - 1,
+            obs_valid && obx0 == 0, obs_valid && obx1 == ow - 1,
+            t3_valid && tby0 == 0, t3_valid && tby1 == oh - 1,
+            t3_valid && tbx0 == 0, t3_valid && tbx1 == ow - 1);
     fprintf(f, "  \"regions\": [\n");
     for (int s = 0; s < MRET_SECTIONS; ++s) {
         MotorReticulaIouRegion *o = &reg[s];
@@ -1380,11 +1414,27 @@ static void photo_write_iou_regions(void) {
                    "\"t3_px\": %d, \"intersection_px\": %d, "
                    "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d, "
                    "\"iou\": %.6f, \"union_share\": %.6f, "
-                   "\"mismatch_share\": %.6f}%s\n",
+                   "\"mismatch_share\": %.6f, "
+                   "\"observed_bbox\": [%d, %d, %d, %d], "
+                   "\"t3_bbox\": [%d, %d, %d, %d], "
+                   "\"observed_centroid\": [%.3f, %.3f], "
+                   "\"t3_centroid\": [%.3f, %.3f], "
+                   "\"centroid_dx\": %.3f, \"centroid_dy\": %.3f, "
+                   "\"centroid_distance_px\": %.3f}%s\n",
                 o->section, motor_reticula_section_name(o->section),
                 o->observed_px, o->t3_px, o->intersection_px,
                 o->observed_outside_t3_px, o->t3_extra_px, (double)o->iou,
                 (double)o->union_share, (double)o->mismatch_share,
+                o->observed_px ? o->observed_x0 : -1,
+                o->observed_px ? o->observed_y0 : -1,
+                o->observed_px ? o->observed_x1 : -1,
+                o->observed_px ? o->observed_y1 : -1,
+                o->t3_px ? o->t3_x0 : -1, o->t3_px ? o->t3_y0 : -1,
+                o->t3_px ? o->t3_x1 : -1, o->t3_px ? o->t3_y1 : -1,
+                (double)o->observed_cx, (double)o->observed_cy,
+                (double)o->t3_cx, (double)o->t3_cy,
+                (double)o->centroid_dx, (double)o->centroid_dy,
+                (double)o->centroid_distance_px,
                 s + 1 < MRET_SECTIONS ? "," : "");
     }
     fprintf(f, "  ],\n  \"macro\": [\n");
@@ -1393,22 +1443,36 @@ static void photo_write_iou_regions(void) {
     const char *macro_n[4] = { "CABEZA_CUELLO", "TRONCO", "BRAZOS", "PIERNAS" };
     for (int m = 0; m < 4; ++m) {
         int mb = 0, mt = 0, mi = 0, mo = 0, me = 0;
+        double obs_sx = 0.0, obs_sy = 0.0, t3_sx = 0.0, t3_sy = 0.0;
         for (int s = macro_a[m]; s < macro_b[m]; ++s) {
             mb += reg[s].observed_px; mt += reg[s].t3_px;
             mi += reg[s].intersection_px;
             mo += reg[s].observed_outside_t3_px;
             me += reg[s].t3_extra_px;
+            obs_sx += (double)reg[s].observed_cx * (double)reg[s].observed_px;
+            obs_sy += (double)reg[s].observed_cy * (double)reg[s].observed_px;
+            t3_sx += (double)reg[s].t3_cx * (double)reg[s].t3_px;
+            t3_sy += (double)reg[s].t3_cy * (double)reg[s].t3_px;
         }
         int mu = mb + mt - mi;
         double miou = mu > 0 ? (double)mi / (double)mu : 0.0;
+        double ocx = mb > 0 ? obs_sx / (double)mb : 0.0;
+        double ocy = mb > 0 ? obs_sy / (double)mb : 0.0;
+        double tcx = mt > 0 ? t3_sx / (double)mt : 0.0;
+        double tcy = mt > 0 ? t3_sy / (double)mt : 0.0;
+        double cdx = (mb > 0 && mt > 0) ? tcx - ocx : 0.0;
+        double cdy = (mb > 0 && mt > 0) ? tcy - ocy : 0.0;
         fprintf(f, "    {\"name\": \"%s\", \"observed_px\": %d, \"t3_px\": %d, "
                    "\"intersection_px\": %d, \"union_px\": %d, "
                    "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d, "
                    "\"iou\": %.6f, \"union_share\": %.6f, "
-                   "\"mismatch_share\": %.6f}%s\n",
+                   "\"mismatch_share\": %.6f, \"observed_centroid\": [%.3f, %.3f], "
+                   "\"t3_centroid\": [%.3f, %.3f], \"centroid_dx\": %.3f, "
+                   "\"centroid_dy\": %.3f, \"centroid_distance_px\": %.3f}%s\n",
                 macro_n[m], mb, mt, mi, mu, mo, me, miou,
                 gu > 0 ? (double)mu / (double)gu : 0.0,
                 gu > 0 ? (double)(mo + me) / (double)gu : 0.0,
+                ocx, ocy, tcx, tcy, cdx, cdy, (double)hypot(cdx, cdy),
                 m < 3 ? "," : "");
     }
     fprintf(f, "  ],\n  \"ranking\": [\n");
@@ -1425,11 +1489,15 @@ static void photo_write_iou_regions(void) {
         MotorReticulaIouRegion *o = &reg[order[k]];
         fprintf(f, "    {\"rank\": %d, \"section\": %d, \"name\": \"%s\", "
                    "\"mismatch_share\": %.6f, \"mismatch_px\": %d, \"iou\": %.6f, "
-                   "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d}%s\n",
+                   "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d, "
+                   "\"centroid_dx\": %.3f, \"centroid_dy\": %.3f, "
+                   "\"centroid_distance_px\": %.3f}%s\n",
                 k + 1, o->section, motor_reticula_section_name(o->section),
                 (double)o->mismatch_share,
                 o->observed_outside_t3_px + o->t3_extra_px, (double)o->iou,
                 o->observed_outside_t3_px, o->t3_extra_px,
+                (double)o->centroid_dx, (double)o->centroid_dy,
+                (double)o->centroid_distance_px,
                 k + 1 < MRET_SECTIONS ? "," : "");
     }
     fprintf(f, "  ]\n}\n");
@@ -1439,22 +1507,41 @@ static void photo_write_iou_regions(void) {
     f = fopen(path, "wb");
     if (f) {
         fprintf(f, "section,name,observed_px,t3_px,intersection_px,observed_outside_t3_px,"
-                   "t3_extra_px,iou,union_share,mismatch_share\n");
+                   "t3_extra_px,iou,union_share,mismatch_share,obs_cx,obs_cy,t3_cx,t3_cy,"
+                   "centroid_dx,centroid_dy,centroid_distance_px,"
+                   "obs_x0,obs_y0,obs_x1,obs_y1,t3_x0,t3_y0,t3_x1,t3_y1\n");
         for (int s = 0; s < MRET_SECTIONS; ++s) {
             MotorReticulaIouRegion *o = &reg[s];
-            fprintf(f, "%d,%s,%d,%d,%d,%d,%d,%.6f,%.6f,%.6f\n",
+            fprintf(f, "%d,%s,%d,%d,%d,%d,%d,%.6f,%.6f,%.6f,"
+                       "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,"
+                       "%d,%d,%d,%d,%d,%d,%d,%d\n",
                     o->section, motor_reticula_section_name(o->section),
                     o->observed_px, o->t3_px, o->intersection_px,
                     o->observed_outside_t3_px, o->t3_extra_px, (double)o->iou,
-                    (double)o->union_share, (double)o->mismatch_share);
+                    (double)o->union_share, (double)o->mismatch_share,
+                    (double)o->observed_cx, (double)o->observed_cy,
+                    (double)o->t3_cx, (double)o->t3_cy,
+                    (double)o->centroid_dx, (double)o->centroid_dy,
+                    (double)o->centroid_distance_px,
+                    o->observed_px ? o->observed_x0 : -1,
+                    o->observed_px ? o->observed_y0 : -1,
+                    o->observed_px ? o->observed_x1 : -1,
+                    o->observed_px ? o->observed_y1 : -1,
+                    o->t3_px ? o->t3_x0 : -1, o->t3_px ? o->t3_y0 : -1,
+                    o->t3_px ? o->t3_x1 : -1, o->t3_px ? o->t3_y1 : -1);
         }
         fclose(f);
     }
     printf("IOU_REGIONES_OK image=%s global_iou=%.6f regions=%d "
-           "mismatch_share=%.6f ranking1=%s:%.6f\n",
+           "mismatch_share=%.6f ranking1=%s:%.6f "
+           "obs_bbox=[%d,%d,%d,%d] t3_bbox=[%d,%d,%d,%d] t3_clipped=1\n",
            esc, g_iou, MRET_SECTIONS, gu > 0 ? (double)mismatch_sum / (double)gu : 0.0,
            motor_reticula_section_name(reg[order[0]].section),
-           (double)reg[order[0]].mismatch_share);
+           (double)reg[order[0]].mismatch_share,
+           obs_valid ? obx0 : -1, obs_valid ? oby0 : -1,
+           obs_valid ? obx1 : -1, obs_valid ? oby1 : -1,
+           t3_valid ? tbx0 : -1, t3_valid ? tby0 : -1,
+           t3_valid ? tbx1 : -1, t3_valid ? tby1 : -1);
 }
 
 /* Escribe el resultado del último ajuste de pose, aceptado o rechazado, sin

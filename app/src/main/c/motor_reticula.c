@@ -1935,7 +1935,13 @@ int motor_reticula_iou_regions(const MotorReticula *r,
     if (!r || !r->mask || !m || !pose || !joints_px || !out ||
         r->w <= 0 || r->h <= 0) return 0;
     memset(out, 0, sizeof(*out) * MRET_SECTIONS);
-    for (int s = 0; s < MRET_SECTIONS; ++s) out[s].section = s;
+    for (int s = 0; s < MRET_SECTIONS; ++s) {
+        out[s].section = s;
+        out[s].observed_x0 = r->w; out[s].observed_y0 = r->h;
+        out[s].observed_x1 = -1; out[s].observed_y1 = -1;
+        out[s].t3_x0 = r->w; out[s].t3_y0 = r->h;
+        out[s].t3_x1 = -1; out[s].t3_y1 = -1;
+    }
     if (out_observed_px) *out_observed_px = 0;
     if (out_t3_px) *out_t3_px = 0;
     if (out_intersection_px) *out_intersection_px = 0;
@@ -1948,6 +1954,8 @@ int motor_reticula_iou_regions(const MotorReticula *r,
         return 0;
     }
     int gb = 0, gt = 0, gi = 0;
+    double obs_sx[MRET_SECTIONS] = {0}, obs_sy[MRET_SECTIONS] = {0};
+    double t3_sx[MRET_SECTIONS] = {0}, t3_sy[MRET_SECTIONS] = {0};
     for (int y = 0; y < r->h; ++y) {
         for (int x = 0; x < r->w; ++x) {
             size_t i = (size_t)y * (size_t)r->w + (size_t)x;
@@ -1957,10 +1965,25 @@ int motor_reticula_iou_regions(const MotorReticula *r,
             int sec = section_of((float)x + 0.5f, (float)y + 0.5f, joints_px);
             if (sec < 0 || sec >= MRET_SECTIONS) sec = 0;
             MotorReticulaIouRegion *o = &out[sec];
+            double xc = (double)x + 0.5, yc = (double)y + 0.5;
             gb += b;
             gt += t;
             o->observed_px += b;
             o->t3_px += t;
+            if (b) {
+                obs_sx[sec] += xc; obs_sy[sec] += yc;
+                if (x < o->observed_x0) o->observed_x0 = x;
+                if (y < o->observed_y0) o->observed_y0 = y;
+                if (x > o->observed_x1) o->observed_x1 = x;
+                if (y > o->observed_y1) o->observed_y1 = y;
+            }
+            if (t) {
+                t3_sx[sec] += xc; t3_sy[sec] += yc;
+                if (x < o->t3_x0) o->t3_x0 = x;
+                if (y < o->t3_y0) o->t3_y0 = y;
+                if (x > o->t3_x1) o->t3_x1 = x;
+                if (y > o->t3_y1) o->t3_y1 = y;
+            }
             if (b && t) {
                 o->intersection_px++;
                 gi++;
@@ -1976,6 +1999,19 @@ int motor_reticula_iou_regions(const MotorReticula *r,
     for (int s = 0; s < MRET_SECTIONS; ++s) {
         MotorReticulaIouRegion *o = &out[s];
         int su = o->observed_px + o->t3_px - o->intersection_px;
+        if (o->observed_px) {
+            o->observed_cx = (float)(obs_sx[s] / (double)o->observed_px);
+            o->observed_cy = (float)(obs_sy[s] / (double)o->observed_px);
+        }
+        if (o->t3_px) {
+            o->t3_cx = (float)(t3_sx[s] / (double)o->t3_px);
+            o->t3_cy = (float)(t3_sy[s] / (double)o->t3_px);
+        }
+        if (o->observed_px && o->t3_px) {
+            o->centroid_dx = o->t3_cx - o->observed_cx;
+            o->centroid_dy = o->t3_cy - o->observed_cy;
+            o->centroid_distance_px = hypotf(o->centroid_dx, o->centroid_dy);
+        }
         o->iou = su > 0 ? (float)((double)o->intersection_px / (double)su) : 0.0f;
         o->union_share = uni > 0 ? (float)((double)su / (double)uni) : 0.0f;
         o->mismatch_share = uni > 0

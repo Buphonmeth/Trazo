@@ -148,6 +148,12 @@ typedef struct {
     int intersection_px;            /**< observado y T3 */
     int observed_outside_t3_px;     /**< observado, fuera de T3 */
     int t3_extra_px;                /**< T3, fuera de lo observado */
+    int observed_x0, observed_y0, observed_x1, observed_y1; /**< caja observada; -1 si vacía */
+    int t3_x0, t3_y0, t3_x1, t3_y1; /**< caja T3; -1 si vacía */
+    float observed_cx, observed_cy;    /**< centroide observado en píxeles */
+    float t3_cx, t3_cy;                /**< centroide T3 en píxeles */
+    float centroid_dx, centroid_dy;    /**< T3 - observado */
+    float centroid_distance_px;        /**< norma del desplazamiento de centroides */
     float iou;                      /**< intersección / unión de la sección */
     float union_share;              /**< unión de la sección / unión global */
     float mismatch_share;           /**< (sobrantes) / unión global; suma 1-IoU */
