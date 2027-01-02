@@ -74,24 +74,86 @@ static int reticula_camara_forward(const MotorT3Pose *pose, double fwd[3]) {
     return 1;
 }
 
-static int reticula_filtro_vistas_activo(const MotorT3 *m, const MotorT3Pose *pose,
-                                         const MotorRegistroReticula *reg,
-                                         double fwd[3]) {
-    if (!m || !pose || !reg || !reg->loaded || !reg->view_mask) return 0;
-    if (reg->n_nodes != m->n_kept) return 0;
+static int reticula_view_masks(const double fwd[3], uint8_t *allow_mask,
+                               uint8_t *forbid_mask, int *view_id) {
+    if (!fwd || !allow_mask || !forbid_mask || !view_id) return 0;
+    const uint8_t tb = (uint8_t)(RET_TOP | RET_BOTTOM);
+    const double t = (double)MRET_VIEW_AXIS_THRESHOLD;
+    uint8_t allow = 0, forbid = 0;
+    int id = MRET_CAM_NONE;
+    if (fwd[1] >= t) {
+        allow = (uint8_t)(RET_FRONT | RET_LEFT | RET_RIGHT | tb);
+        forbid = (uint8_t)RET_BACK;
+        id = MRET_CAM_FRONT;
+    } else if (fwd[1] <= -t) {
+        allow = (uint8_t)(RET_BACK | RET_LEFT | RET_RIGHT | tb);
+        forbid = (uint8_t)RET_FRONT;
+        id = MRET_CAM_BACK;
+    } else if (fwd[0] >= t) {
+        allow = (uint8_t)(RET_LEFT | RET_FRONT | RET_BACK | tb);
+        forbid = (uint8_t)RET_RIGHT;
+        id = MRET_CAM_LEFT;
+    } else if (fwd[0] <= -t) {
+        allow = (uint8_t)(RET_RIGHT | RET_FRONT | RET_BACK | tb);
+        forbid = (uint8_t)RET_LEFT;
+        id = MRET_CAM_RIGHT;
+    } else {
+        /* Zona de tres cuartos: signo de cada hemisferio. El empate exacto a
+         * cero se resuelve como frente/izquierda para que el resultado no
+         * dependa de redondeos del vector de cámara. */
+        int front_hemi = fwd[1] >= 0.0;
+        int left_hemi = fwd[0] >= 0.0;
+        if (front_hemi && left_hemi) {
+            allow = (uint8_t)(RET_FRONT | RET_LEFT | tb);
+            forbid = (uint8_t)(RET_BACK | RET_RIGHT);
+            id = MRET_CAM_FRONT_LEFT;
+        } else if (front_hemi && !left_hemi) {
+            allow = (uint8_t)(RET_FRONT | RET_RIGHT | tb);
+            forbid = (uint8_t)(RET_BACK | RET_LEFT);
+            id = MRET_CAM_FRONT_RIGHT;
+        } else if (!front_hemi && left_hemi) {
+            allow = (uint8_t)(RET_BACK | RET_LEFT | tb);
+            forbid = (uint8_t)(RET_FRONT | RET_RIGHT);
+            id = MRET_CAM_BACK_LEFT;
+        } else {
+            allow = (uint8_t)(RET_BACK | RET_RIGHT | tb);
+            forbid = (uint8_t)(RET_FRONT | RET_LEFT);
+            id = MRET_CAM_BACK_RIGHT;
+        }
+    }
+    *allow_mask = allow;
+    *forbid_mask = forbid;
+    *view_id = id;
+    return 1;
+}
+
+int motor_reticula_view_for_pose(const MotorT3Pose *pose, uint8_t *allow_mask,
+                                 uint8_t *forbid_mask, int *view_id) {
+    double fwd[3];
+    if (!allow_mask || !forbid_mask || !view_id) return 0;
     if (!reticula_camara_forward(pose, fwd)) return 0;
-    return fwd[1] >= (double)MRET_FRONT_VIEW_MIN_FY;
+    return reticula_view_masks(fwd, allow_mask, forbid_mask, view_id);
 }
 
-static int reticula_mask_frontal_permitida(uint8_t mask) {
-    /* Estricto: cualquier RET_BACK queda fuera, aunque también tenga LEFT/RIGHT;
-     * además debe tener al menos FRONT, LEFT o RIGHT. */
-    return (mask & RET_BACK) == 0 && (mask & MRET_FRONT_ALLOWED_MASK) != 0;
+const char *motor_reticula_view_name(int view_id) {
+    static const char *names[] = {
+        "NONE", "FRONT", "BACK", "LEFT", "RIGHT",
+        "FRONT_LEFT", "FRONT_RIGHT", "BACK_LEFT", "BACK_RIGHT"};
+    return view_id >= MRET_CAM_NONE && view_id <= MRET_CAM_BACK_RIGHT
+               ? names[view_id] : "NONE";
 }
 
-static int reticula_nodo_estatico_permitido(const MotorRegistroReticula *reg, uint32_t idx) {
+static int reticula_mask_view_permitida(uint8_t mask, uint8_t allow_mask,
+                                       uint8_t forbid_mask) {
+    /* El forbid manda: TOP/BOTTOM nunca son comodín de la cara opuesta. */
+    if ((mask & forbid_mask) != 0) return 0;
+    return (mask & allow_mask) != 0;
+}
+
+static int reticula_nodo_estatico_permitido(const MotorRegistroReticula *reg, uint32_t idx,
+                                            uint8_t allow_mask, uint8_t forbid_mask) {
     if (!reg || !reg->view_mask || idx >= reg->n_nodes) return 0;
-    return reticula_mask_frontal_permitida(reg->view_mask[idx]);
+    return reticula_mask_view_permitida(reg->view_mask[idx], allow_mask, forbid_mask);
 }
 
 static int reticula_normal_pose_permitida(const float *normal, const double fwd[3]) {
@@ -101,17 +163,19 @@ static int reticula_normal_pose_permitida(const float *normal, const double fwd[
 }
 
 static int reticula_nodo_permitido(const MotorRegistroReticula *reg, const float *vn_pose,
-                                   uint32_t idx, const double fwd[3]) {
-    if (!reticula_nodo_estatico_permitido(reg, idx)) return 0;
+                                   uint32_t idx, const double fwd[3],
+                                   uint8_t allow_mask, uint8_t forbid_mask) {
+    if (!reticula_nodo_estatico_permitido(reg, idx, allow_mask, forbid_mask)) return 0;
     if (!vn_pose) return 0;
     return reticula_normal_pose_permitida(vn_pose + (size_t)idx * 3, fwd);
 }
 
 static int reticula_triangulo_estatico_permitido(const MotorRegistroReticula *reg,
-                                                 int32_t a0, int32_t a1, int32_t a2) {
-    return reticula_nodo_estatico_permitido(reg, (uint32_t)a0) &&
-           reticula_nodo_estatico_permitido(reg, (uint32_t)a1) &&
-           reticula_nodo_estatico_permitido(reg, (uint32_t)a2);
+                                                 int32_t a0, int32_t a1, int32_t a2,
+                                                 uint8_t allow_mask, uint8_t forbid_mask) {
+    return reticula_nodo_estatico_permitido(reg, (uint32_t)a0, allow_mask, forbid_mask) &&
+           reticula_nodo_estatico_permitido(reg, (uint32_t)a1, allow_mask, forbid_mask) &&
+           reticula_nodo_estatico_permitido(reg, (uint32_t)a2, allow_mask, forbid_mask);
 }
 
 static int reticula_normales_pose(const MotorT3 *m, const float *body,
@@ -1363,8 +1427,18 @@ int motor_reticula_build(MotorReticula *r,
     r->w = w;
     r->h = h;
     double fwd[3] = {0.0, 1.0, 0.0};
-    int filtro_frontal = reticula_filtro_vistas_activo(m, pose, reg, fwd);
-    r->view_filter_active = filtro_frontal;
+    uint8_t view_allow = 0, view_forbid = 0;
+    int view_id = MRET_CAM_NONE;
+    int filtro_direccional = 0;
+    if (m && pose && reg && reg->loaded && reg->view_mask &&
+        reg->n_nodes == m->n_kept && reticula_camara_forward(pose, fwd) &&
+        reticula_view_masks(fwd, &view_allow, &view_forbid, &view_id)) {
+        filtro_direccional = 1;
+    }
+    r->view_filter_active = filtro_direccional;
+    r->view_id = view_id;
+    r->view_allow_mask = view_allow;
+    r->view_forbid_mask = view_forbid;
 
     r->mask = build_mask(rgba, w, h, joints_px, &r->mask_pixels);
     if (!r->mask || r->mask_pixels < 16) { motor_reticula_free(r); return 0; }
@@ -1572,7 +1646,7 @@ int motor_reticula_build(MotorReticula *r,
     tsec = NULL;
 
     if (!raster_t3(m, pose, &t3px, &body, &trimap, &t3mask, &depth, w, h)) goto done;
-    if (filtro_frontal && !reticula_normales_pose(m, body, &vn_pose, &tn_pose)) goto done;
+    if (filtro_direccional && !reticula_normales_pose(m, body, &vn_pose, &tn_pose)) goto done;
     /* Silueta global del T3 para la puerta de forma: no depende del culling
      * frontal de raster_t3 ni de los triángulos seleccionados por la retícula. */
     t3sil = (uint8_t *)malloc((size_t)w * (size_t)h);
@@ -1644,8 +1718,9 @@ int motor_reticula_build(MotorReticula *r,
     double sum1 = 0.0; int n1 = 0;
     for (int k = 0; k < ntb; k++) {
         int32_t i = t3bverts[k];
-        if (filtro_frontal &&
-            !reticula_nodo_permitido(reg, vn_pose, (uint32_t)i, fwd)) continue;
+        if (filtro_direccional &&
+            !reticula_nodo_permitido(reg, vn_pose, (uint32_t)i, fwd,
+                                     view_allow, view_forbid)) continue;
         float qx, qy, err;
         if (!nearest_pixel(&obs_outer, t3px[(size_t)i * 2], t3px[(size_t)i * 2 + 1],
                            &qx, &qy, &err)) continue;
@@ -1758,8 +1833,9 @@ int motor_reticula_build(MotorReticula *r,
                 if (a2 < 0 || (uint32_t)a2 >= m->n_kept) a2 = -1;
             }
             if (a0 >= 0 && a1 >= 0 && a2 >= 0 &&
-                (!filtro_frontal ||
-                 (reticula_triangulo_estatico_permitido(reg, a0, a1, a2) &&
+                (!filtro_direccional ||
+                 (reticula_triangulo_estatico_permitido(reg, a0, a1, a2,
+                                                         view_allow, view_forbid) &&
                   reticula_normal_pose_permitida(tn_pose + (size_t)ti * 3, fwd)))) {
                 float x0 = t3px[(size_t)a0 * 2], y0 = t3px[(size_t)a0 * 2 + 1];
                 float x1 = t3px[(size_t)a1 * 2], y1 = t3px[(size_t)a1 * 2 + 1];
@@ -1794,8 +1870,9 @@ int motor_reticula_build(MotorReticula *r,
                 if (bv >= 0) {
                     btx = t3px[(size_t)bv * 2]; bty = t3px[(size_t)bv * 2 + 1];
                     bd = dist_px(p.ox, p.oy, btx, bty);
-                    if (filtro_frontal &&
-                        !reticula_nodo_permitido(reg, vn_pose, (uint32_t)bv, fwd)) {
+                    if (filtro_direccional &&
+                        !reticula_nodo_permitido(reg, vn_pose, (uint32_t)bv, fwd,
+                                                 view_allow, view_forbid)) {
                         bv = -1; btx = 0.0f; bty = 0.0f; bd = 0.0f;
                     } else {
                         used = 1;
@@ -1806,8 +1883,9 @@ int motor_reticula_build(MotorReticula *r,
         if (!used) {
             for (int j = 0; j < n_inframe; j++) {
                 int32_t k = t3_inframe[j];
-                if (filtro_frontal &&
-                    !reticula_nodo_permitido(reg, vn_pose, (uint32_t)k, fwd)) continue;
+                if (filtro_direccional &&
+                    !reticula_nodo_permitido(reg, vn_pose, (uint32_t)k, fwd,
+                                             view_allow, view_forbid)) continue;
                 float tx = t3px[(size_t)k * 2], ty = t3px[(size_t)k * 2 + 1];
                 float dd = dist_px(p.ox, p.oy, tx, ty);
                 if (bv < 0 || dd < bd) { bv = k; btx = tx; bty = ty; bd = dd; }
@@ -1928,7 +2006,9 @@ int motor_reticula_write(const MotorReticula *r, const char *dir) {
                "  \"surface_pairs\": %d, \"surface_rms_px\": %.4f,\n"
                "  \"outside_pairs\": %d, \"outside_gap_rms_px\": %.4f,\n"
                "  \"obs_covered_ratio\": %.4f, \"mask_iou\": %.4f, \"edt_used_contour\": %d, "
-               "\"edt_used_verts\": %d, \"edt_ok\": %d, \"view_filter_active\": %d, \"horizon_tau\": %.2f,\n  \"uses_ai\": false,\n"
+               "\"edt_used_verts\": %d, \"edt_ok\": %d, \"view_filter_active\": %d, "
+               "\"view_id\": %d, \"view_mode\": \"%s\", \"view_allow_mask\": %u, "
+               "\"view_forbid_mask\": %u, \"horizon_tau\": %.2f,\n  \"uses_ai\": false,\n"
                "  \"methods\": \"mascara por bandas con umbral fijo 30; reticula con bordes interiores; Delaunay propia; correspondencias con baricentricas; rasterizado T3 frontal y silueta global z-buffer\",\n"
                "  \"limits\": \"La mascara no es GrabCut. La pose puede ser 2D o 3D ortografica. El error de superficie es al vertice T3 del triangulo (resolucion). mask_iou se calibro en sintetico; el umbral 0.91 no esta validado en foto real.\"\n}\n",
             r->w, r->h, r->mask_pixels, r->n_obs_verts, r->n_obs_tris, n0,
@@ -1936,6 +2016,8 @@ int motor_reticula_write(const MotorReticula *r, const char *dir) {
             (double)r->err_obs_to_t3_px, n3, (double)r->err_obs_surf_px, n4,
             (double)r->err_obs_vert_px, (double)r->obs_covered_ratio, (double)r->mask_iou,
             r->edt_used_contour, r->edt_used_verts, r->edt_ok, r->view_filter_active,
+            r->view_id, motor_reticula_view_name(r->view_id),
+            (unsigned)r->view_allow_mask, (unsigned)r->view_forbid_mask,
             (double)MRET_HORIZON_TAU);
     fclose(f);
     return 1;

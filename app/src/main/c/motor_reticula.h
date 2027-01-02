@@ -44,8 +44,8 @@ typedef struct MotorRegistroReticula MotorRegistroReticula;
 /* Corte provisional de silueta global; se eligió sobre train del banco
  * pose_bench_R1 y se comprobó en holdout. No es un gate CP2 aprobado. */
 #define MOTOR_RETICULA_MIN_IOU 0.91f
-/* Vista frontal estricta: cam_forward.y (unidad) dentro de ~10° del frente. */
-#define MRET_FRONT_VIEW_MIN_FY 0.9848f
+/* Umbral de eje dominante para clasificar vista horizontal (0,707 ≈ 45°). */
+#define MRET_VIEW_AXIS_THRESHOLD 0.707f
 /* Tolerancia de horizonte para la normal de pose: solo se rechaza si
  * normal_pose · fwd > +MRET_HORIZON_TAU. Debe quedar en [0.05, 0.15]. */
 #ifndef MRET_HORIZON_TAU
@@ -61,7 +61,19 @@ enum {
     RET_LEFT   = 1u << 4,
     RET_RIGHT  = 1u << 5
 };
-#define MRET_FRONT_ALLOWED_MASK (RET_FRONT | RET_LEFT | RET_RIGHT)
+
+/* Vista horizontal deducida de cam_forward. */
+enum {
+    MRET_CAM_NONE = 0,
+    MRET_CAM_FRONT,
+    MRET_CAM_BACK,
+    MRET_CAM_LEFT,
+    MRET_CAM_RIGHT,
+    MRET_CAM_FRONT_LEFT,
+    MRET_CAM_FRONT_RIGHT,
+    MRET_CAM_BACK_LEFT,
+    MRET_CAM_BACK_RIGHT
+};
 
 enum {
     MRET_PAIR_JOINT     = 0,  /* articulacion manual -> articulacion T3 */
@@ -122,7 +134,10 @@ typedef struct {
     int edt_used_contour;
     int edt_used_verts;
     int edt_ok;
-    int view_filter_active;   /**< filtro frontal estricto aplicado en este build */
+    int view_filter_active;   /**< filtro direccional aplicado en este build */
+    int view_id;              /**< MRET_CAM_* deducido de cam_forward */
+    uint8_t view_allow_mask;  /**< máscara allow de la vista */
+    uint8_t view_forbid_mask; /**< máscara forbid de la vista, comprobada primero */
 } MotorReticula;
 
 const char *motor_reticula_section_name(int sec);
@@ -138,6 +153,12 @@ int motor_reticula_build(MotorReticula *r,
 void motor_reticula_free(MotorReticula *r);
 
 int motor_reticula_write(const MotorReticula *r, const char *dir);
+
+/** Deduce la vista horizontal y sus dos máscaras desde la pose. */
+int motor_reticula_view_for_pose(const MotorT3Pose *pose,
+                                 uint8_t *allow_mask, uint8_t *forbid_mask,
+                                 int *view_id);
+const char *motor_reticula_view_name(int view_id);
 
 /** Comprueba la cobertura provisional de la retícula. Devuelve 1 si es
  *  suficiente; si no, escribe el motivo en reason. No sustituye a CP2. */
