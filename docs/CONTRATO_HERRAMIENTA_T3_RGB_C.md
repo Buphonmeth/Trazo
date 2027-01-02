@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.9 (relleno UV por simetría 3D; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7. Nota 1.9: relleno UV por simetría 3D; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.10 (DT2D exacta y semillas de pose con rig real; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices. Nota 1.7: exportador C8/C9 estructural. Nota 1.8: horneador UV R7. Nota 1.9: relleno UV por simetría 3D. Nota 1.10: DT2D y semillas de pose con rig real; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -32,6 +32,7 @@
 - Exportador C8/C9: `trazo_uv_export_bridge.dll` + wrapper escriben el atlas UV por loop (`trazo_uv_atlas_t3.bin`, 36.972 triángulos) y el manifiesto con grupos, límites UV, FNV del orden de triángulos y SHA-256.
 - Horneador UV: `trazo_r7_bake_uv.h` proyecta la capa RGBA recortada al atlas TZUV con z-buffer de oclusión y devuelve estadísticas direct/seam/strict/unattended y cobertura de texels del cuerpo.
 - Relleno por simetría: `trazo_r7_sym_uv.h` rellena texels UV vacíos por simetría sagital 3D (-X↔+X) y los marca con `mask=2`, separados de los texels directos (`mask=1`).
+- DT2D y semillas de pose: `trazo_pose_chamfer_seed.h` calcula la DT euclidiana exacta 2D y evalúa 6 semillas con el rig real T3 (huesos de cadera/rodilla y silueta renderizada) devolviendo la ganadora y escala/traslación; no modifica `motor_t3.c` ni está incluida en la app.
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -132,6 +133,14 @@
 - **Prueba de humo:** bake a 256×256 con `time_huge_titis.bmp` y atlas del candidato: `input=385320`, `direct=14070`, cobertura 34,9177 %; simetría rellena **1.350 texels** (`mask=2`), cobertura 38,2307 %, `mask2_matches=1`, 0,093 s con la rejilla. **No es ref04 ni valida R7**.
 - **Bloqueo:** falta pose/cámara T3 de ref04; la cobertura de texels del cuerpo (con simetría) no es cobertura de las 368.233 marcas ni autoriza `R7_marks_applied`. R7 0/368233; T3 NO APROBADO; `measurement_fit=false`. App sin cambio (`5D211EF5…`).
 
+## 4.h Nota de versión 1.10 — DT2D exacta y semillas de pose (2027-01-02)
+
+- Por instrucción del usuario se integró `app/src/main/c/trazo_pose_chamfer_seed.h`: DT euclidiana exacta 2D (Felzenszwalb–Huttenlocher en dos pasadas) y banco de 6 semillas (`pie_frontal_neutra`, `sentada_frontal`, `sentada_abierta`, `tres_cuartos_izq`, `tres_cuartos_der`, `perfil_izquierdo`) con evaluación Chamfer/penetración sobre la silueta T3 renderizada.
+- **Adaptación:** `MotorT3Pose` no tiene `yaw`, `pitch`, `scale` ni `pose3_params`; `trazo_pose_seed_init` rota los huesos reales de cadera (targets 11/12) y rodilla (13/14) con `c_bone`/`desc_mask`/`bone_rest_head` y fija cámara ortográfica 3D. Se usa skinning y silueta reales, no la simulación cinemática del borrador. El umbral de máscara es `!= 0` para aceptar la máscara 0/1 de la app y 0/255 de PNG. `arm_abd_rad` queda reservado y no se aplica.
+- **Prueba:** GCC directo, RC0. DT exacta: cuadrado 5×5 en 16×16 da `center_fg=0`, `center_edge=2`, `corner_fg=8.4853`. Ranking: 6/6 máscaras sintéticas 256×256 generadas con el rig real recuperan la semilla que las generó (`ok=1`); el ejecutable completo tardó ≈0,62 s. Es una prueba en lazo cerrado, no validación sobre ref04 ni foto real.
+- **No conectado:** `motor_t3_pose_fit_3d` actual parte del ajuste 2D por 15 landmarks y no acepta semilla ni preserva `p->bone_mats`; la cabecera no está incluida en la app. Conectar la semilla ganadora al refinamiento continuo queda pendiente.
+- **Bloqueo:** no hay pose/cámara T3 de ref04 ni máscara completa de persona; R7 0/368233; T3 NO APROBADO; `measurement_fit=false`; App sin cambio (`5D211EF5…`).
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -142,7 +151,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9), 1.8 (horneador UV R7 en C) y 1.9 (relleno UV por simetría 3D) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender), 1.6 (relieve foto 2D→vértices y Shape Key), 1.7 (exportador C8/C9), 1.8 (horneador UV R7 en C), 1.9 (relleno UV por simetría 3D) y 1.10 (DT2D y semillas de pose) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
