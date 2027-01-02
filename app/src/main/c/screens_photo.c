@@ -1333,6 +1333,130 @@ static void photo_json_escape(const char *in, char *out, size_t cap) {
     out[n] = 0;
 }
 
+/* Diagnóstico de solo lectura: explica el mask_iou por las 17 secciones
+ * anatómicas de la retícula. Se escribe automáticamente al medir una foto. */
+static void photo_write_iou_regions(void) {
+    if (!g_rc_ready || !g_pose_rc_valid || !g_motor_ready ||
+        !g_reticula.mask || g_reticula.w <= 0 || g_reticula.h <= 0) return;
+    MotorReticulaIouRegion reg[MRET_SECTIONS];
+    int gb = 0, gt = 0, gi = 0, gu = 0;
+    if (!motor_reticula_iou_regions(&g_reticula, &g_motor, &g_pose_rc,
+                                    g_rc_joints, reg, &gb, &gt, &gi, &gu))
+        return;
+    char parent[1024], dir[1200], path[1400];
+    snprintf(parent, sizeof(parent),
+             "%s\\..\\docs\\references\\motor_proporciones\\t3_rgb_v2\\"
+             "iou_regiones_R1", plat_exe_dir());
+    snprintf(dir, sizeof(dir), "%s\\ultima_foto", parent);
+    (void)_mkdir(parent);
+    (void)_mkdir(dir);
+    char esc[2048];
+    photo_json_escape(g_rc_photo, esc, sizeof(esc));
+    double g_iou = gu > 0 ? (double)gi / (double)gu : 0.0;
+    int mismatch_sum = 0;
+    for (int s = 0; s < MRET_SECTIONS; ++s)
+        mismatch_sum += reg[s].observed_outside_t3_px + reg[s].t3_extra_px;
+    int matches = fabs(g_iou - (double)g_reticula.mask_iou) < 1e-5;
+
+    snprintf(path, sizeof(path), "%s\\IOU_REGIONES.json", dir);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    fprintf(f, "{\n  \"schema\": \"trazo.iou_regiones/1\",\n");
+    fprintf(f, "  \"image\": \"%s\", \"width\": %d, \"height\": %d,\n",
+            esc, g_reticula.w, g_reticula.h);
+    fprintf(f, "  \"reticle_mask_iou\": %.6f, \"global_iou\": %.6f, "
+               "\"global_iou_matches\": %d,\n",
+            (double)g_reticula.mask_iou, g_iou, matches);
+    fprintf(f, "  \"global\": {\"observed_px\": %d, \"t3_px\": %d, "
+               "\"intersection_px\": %d, \"union_px\": %d, "
+               "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d, "
+               "\"mismatch_share\": %.6f},\n",
+            gb, gt, gi, gu, gb - gi, gt - gi,
+            gu > 0 ? (double)(mismatch_sum) / (double)gu : 0.0);
+    fprintf(f, "  \"regions\": [\n");
+    for (int s = 0; s < MRET_SECTIONS; ++s) {
+        MotorReticulaIouRegion *o = &reg[s];
+        fprintf(f, "    {\"section\": %d, \"name\": \"%s\", \"observed_px\": %d, "
+                   "\"t3_px\": %d, \"intersection_px\": %d, "
+                   "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d, "
+                   "\"iou\": %.6f, \"union_share\": %.6f, "
+                   "\"mismatch_share\": %.6f}%s\n",
+                o->section, motor_reticula_section_name(o->section),
+                o->observed_px, o->t3_px, o->intersection_px,
+                o->observed_outside_t3_px, o->t3_extra_px, (double)o->iou,
+                (double)o->union_share, (double)o->mismatch_share,
+                s + 1 < MRET_SECTIONS ? "," : "");
+    }
+    fprintf(f, "  ],\n  \"macro\": [\n");
+    const int macro_a[4] = { 0, 2, 5, 11 };
+    const int macro_b[4] = { 2, 5, 11, 17 };
+    const char *macro_n[4] = { "CABEZA_CUELLO", "TRONCO", "BRAZOS", "PIERNAS" };
+    for (int m = 0; m < 4; ++m) {
+        int mb = 0, mt = 0, mi = 0, mo = 0, me = 0;
+        for (int s = macro_a[m]; s < macro_b[m]; ++s) {
+            mb += reg[s].observed_px; mt += reg[s].t3_px;
+            mi += reg[s].intersection_px;
+            mo += reg[s].observed_outside_t3_px;
+            me += reg[s].t3_extra_px;
+        }
+        int mu = mb + mt - mi;
+        double miou = mu > 0 ? (double)mi / (double)mu : 0.0;
+        fprintf(f, "    {\"name\": \"%s\", \"observed_px\": %d, \"t3_px\": %d, "
+                   "\"intersection_px\": %d, \"union_px\": %d, "
+                   "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d, "
+                   "\"iou\": %.6f, \"union_share\": %.6f, "
+                   "\"mismatch_share\": %.6f}%s\n",
+                macro_n[m], mb, mt, mi, mu, mo, me, miou,
+                gu > 0 ? (double)mu / (double)gu : 0.0,
+                gu > 0 ? (double)(mo + me) / (double)gu : 0.0,
+                m < 3 ? "," : "");
+    }
+    fprintf(f, "  ],\n  \"ranking\": [\n");
+    int order[MRET_SECTIONS];
+    for (int s = 0; s < MRET_SECTIONS; ++s) order[s] = s;
+    for (int a = 0; a < MRET_SECTIONS; ++a) {
+        for (int b = a + 1; b < MRET_SECTIONS; ++b) {
+            if (reg[order[b]].mismatch_share > reg[order[a]].mismatch_share) {
+                int tmp = order[a]; order[a] = order[b]; order[b] = tmp;
+            }
+        }
+    }
+    for (int k = 0; k < MRET_SECTIONS; ++k) {
+        MotorReticulaIouRegion *o = &reg[order[k]];
+        fprintf(f, "    {\"rank\": %d, \"section\": %d, \"name\": \"%s\", "
+                   "\"mismatch_share\": %.6f, \"mismatch_px\": %d, \"iou\": %.6f, "
+                   "\"observed_outside_t3_px\": %d, \"t3_extra_px\": %d}%s\n",
+                k + 1, o->section, motor_reticula_section_name(o->section),
+                (double)o->mismatch_share,
+                o->observed_outside_t3_px + o->t3_extra_px, (double)o->iou,
+                o->observed_outside_t3_px, o->t3_extra_px,
+                k + 1 < MRET_SECTIONS ? "," : "");
+    }
+    fprintf(f, "  ]\n}\n");
+    fclose(f);
+
+    snprintf(path, sizeof(path), "%s\\IOU_REGIONES.csv", dir);
+    f = fopen(path, "wb");
+    if (f) {
+        fprintf(f, "section,name,observed_px,t3_px,intersection_px,observed_outside_t3_px,"
+                   "t3_extra_px,iou,union_share,mismatch_share\n");
+        for (int s = 0; s < MRET_SECTIONS; ++s) {
+            MotorReticulaIouRegion *o = &reg[s];
+            fprintf(f, "%d,%s,%d,%d,%d,%d,%d,%.6f,%.6f,%.6f\n",
+                    o->section, motor_reticula_section_name(o->section),
+                    o->observed_px, o->t3_px, o->intersection_px,
+                    o->observed_outside_t3_px, o->t3_extra_px, (double)o->iou,
+                    (double)o->union_share, (double)o->mismatch_share);
+        }
+        fclose(f);
+    }
+    printf("IOU_REGIONES_OK image=%s global_iou=%.6f regions=%d "
+           "mismatch_share=%.6f ranking1=%s:%.6f\n",
+           esc, g_iou, MRET_SECTIONS, gu > 0 ? (double)mismatch_sum / (double)gu : 0.0,
+           motor_reticula_section_name(reg[order[0]].section),
+           (double)reg[order[0]].mismatch_share);
+}
+
 /* Escribe el resultado del último ajuste de pose, aceptado o rechazado, sin
  * modificar el motor, la pose, los umbrales ni el estado de la app. */
 static void photo_write_pose_diag(App *a) {
@@ -1691,6 +1815,7 @@ static int photo_measure_all(App *a) {
     }
     if (!motor_medida_app(a)) return 0;
     (void)motor_inferencia_app(a);
+    (void)photo_write_iou_regions();
     /* Resultado visible: la medida por triángulos y, en el panel, la
      * propuesta o el motivo de abstención. La retícula puede reencenderse
      * desde Opciones avanzadas. */

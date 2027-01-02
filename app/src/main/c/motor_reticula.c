@@ -1923,6 +1923,72 @@ done:
     return 1;
 }
 
+int motor_reticula_iou_regions(const MotorReticula *r,
+                               const MotorT3 *m,
+                               const MotorT3Pose *pose,
+                               const float joints_px[MOTOR_T3_NJOINTS][2],
+                               MotorReticulaIouRegion out[MRET_SECTIONS],
+                               int *out_observed_px,
+                               int *out_t3_px,
+                               int *out_intersection_px,
+                               int *out_union_px) {
+    if (!r || !r->mask || !m || !pose || !joints_px || !out ||
+        r->w <= 0 || r->h <= 0) return 0;
+    memset(out, 0, sizeof(*out) * MRET_SECTIONS);
+    for (int s = 0; s < MRET_SECTIONS; ++s) out[s].section = s;
+    if (out_observed_px) *out_observed_px = 0;
+    if (out_t3_px) *out_t3_px = 0;
+    if (out_intersection_px) *out_intersection_px = 0;
+    if (out_union_px) *out_union_px = 0;
+    size_t n = (size_t)r->w * (size_t)r->h;
+    uint8_t *t3sil = (uint8_t *)calloc(n, 1);
+    if (!t3sil) return 0;
+    if (!motor_t3_render_silhouette(m, pose, r->w, r->h, t3sil, NULL)) {
+        free(t3sil);
+        return 0;
+    }
+    int gb = 0, gt = 0, gi = 0;
+    for (int y = 0; y < r->h; ++y) {
+        for (int x = 0; x < r->w; ++x) {
+            size_t i = (size_t)y * (size_t)r->w + (size_t)x;
+            int b = r->mask[i] ? 1 : 0;
+            int t = t3sil[i] ? 1 : 0;
+            if (!b && !t) continue;
+            int sec = section_of((float)x + 0.5f, (float)y + 0.5f, joints_px);
+            if (sec < 0 || sec >= MRET_SECTIONS) sec = 0;
+            MotorReticulaIouRegion *o = &out[sec];
+            gb += b;
+            gt += t;
+            o->observed_px += b;
+            o->t3_px += t;
+            if (b && t) {
+                o->intersection_px++;
+                gi++;
+            } else if (b) {
+                o->observed_outside_t3_px++;
+            } else {
+                o->t3_extra_px++;
+            }
+        }
+    }
+    free(t3sil);
+    int uni = gb + gt - gi;
+    for (int s = 0; s < MRET_SECTIONS; ++s) {
+        MotorReticulaIouRegion *o = &out[s];
+        int su = o->observed_px + o->t3_px - o->intersection_px;
+        o->iou = su > 0 ? (float)((double)o->intersection_px / (double)su) : 0.0f;
+        o->union_share = uni > 0 ? (float)((double)su / (double)uni) : 0.0f;
+        o->mismatch_share = uni > 0
+            ? (float)((double)(o->observed_outside_t3_px + o->t3_extra_px) / (double)uni)
+            : 0.0f;
+    }
+    if (out_observed_px) *out_observed_px = gb;
+    if (out_t3_px) *out_t3_px = gt;
+    if (out_intersection_px) *out_intersection_px = gi;
+    if (out_union_px) *out_union_px = uni;
+    return 1;
+}
+
 int motor_reticula_write(const MotorReticula *r, const char *dir) {
     if (!r || !dir) return 0;
     _mkdir(dir);
@@ -2159,12 +2225,36 @@ int motor_reticula_autotest(char *msg, int msg_cap) {
            (double)r.err_t3_to_obs_px, n2, (double)r.err_obs_to_t3_px, n3, n4,
            (double)r.obs_covered_ratio, (double)r.mask_iou, r.edt_used_contour,
            r.edt_used_verts);
+    MotorReticulaIouRegion regions[MRET_SECTIONS];
+    int reg_b = 0, reg_t = 0, reg_i = 0, reg_u = 0;
+    int reg_ok = motor_reticula_iou_regions(&r, &m, &pose, joints, regions,
+                                            &reg_b, &reg_t, &reg_i, &reg_u);
+    int sum_b = 0, sum_t = 0, sum_i = 0, sum_u = 0, sum_out = 0, sum_extra = 0;
+    for (int s = 0; s < MRET_SECTIONS; ++s) {
+        sum_b += regions[s].observed_px;
+        sum_t += regions[s].t3_px;
+        sum_i += regions[s].intersection_px;
+        sum_u += regions[s].observed_px + regions[s].t3_px -
+                 regions[s].intersection_px;
+        sum_out += regions[s].observed_outside_t3_px;
+        sum_extra += regions[s].t3_extra_px;
+    }
+    double region_iou = reg_u > 0 ? (double)reg_i / (double)reg_u : 0.0;
+    int reg_match = reg_ok && sum_b == reg_b && sum_t == reg_t &&
+                    sum_i == reg_i && sum_u == reg_u &&
+                    sum_out == reg_b - reg_i && sum_extra == reg_t - reg_i &&
+                    fabs(region_iou - (double)r.mask_iou) < 1e-5;
+    printf("MOTOR_RETICULA_IOU_REGIONES regions=%d B=%d T3=%d inter=%d union=%d "
+           "B_out=%d T3_extra=%d IoU=%.6f global=%.6f result=%s\n",
+           MRET_SECTIONS, reg_b, reg_t, reg_i, reg_u, sum_out, sum_extra,
+           region_iou, (double)r.mask_iou, reg_match ? "PASS" : "FAIL");
     char gate_msg[96];
     int gate_ok = motor_reticula_quality_ok(&r, gate_msg, (int)sizeof(gate_msg));
     int good = wr && edt_ok && gate_ok && r.n_obs_tris > 20 && r.err_joints_px < 0.05f &&
                r.err_t3_to_obs_px < 4.0f && r.err_obs_to_t3_px < 4.0f &&
                r.obs_covered_ratio > 0.8f && r.n_obs_verts > 100 &&
-               r.err_obs_surf_px < 8.0f && r.mask_iou >= MOTOR_RETICULA_MIN_IOU;
+               r.err_obs_surf_px < 8.0f && r.mask_iou >= MOTOR_RETICULA_MIN_IOU &&
+               reg_match;
     printf("MOTOR_RETICULA_%s\n", good ? "PASS" : "FAIL");
     if (msg && msg_cap > 0)
         snprintf(msg, (size_t)msg_cap,

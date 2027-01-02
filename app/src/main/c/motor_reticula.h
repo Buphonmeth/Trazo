@@ -140,8 +140,34 @@ typedef struct {
     uint8_t view_forbid_mask; /**< máscara forbid de la vista, comprobada primero */
 } MotorReticula;
 
+/** Desglose de mask_iou por la sección anatómica del píxel. */
+typedef struct {
+    int section;                    /**< 0..16, orden de motor_reticula_section_name */
+    int observed_px;                /**< píxeles de la máscara observada */
+    int t3_px;                      /**< píxeles de la silueta T3 global */
+    int intersection_px;            /**< observado y T3 */
+    int observed_outside_t3_px;     /**< observado, fuera de T3 */
+    int t3_extra_px;                /**< T3, fuera de lo observado */
+    float iou;                      /**< intersección / unión de la sección */
+    float union_share;              /**< unión de la sección / unión global */
+    float mismatch_share;           /**< (sobrantes) / unión global; suma 1-IoU */
+} MotorReticulaIouRegion;
+
 const char *motor_reticula_section_name(int sec);
 int motor_reticula_section_of(float px, float py, const float joints_px[MOTOR_T3_NJOINTS][2]);
+
+/** Calcula el desglose de unión y error por las 17 secciones anatómicas.
+ *  La etiqueta de sección usa joints_px, las mismas articulaciones de la foto.
+ *  Devuelve 1 si pudo reconstruir la silueta T3; no modifica r, m ni pose. */
+int motor_reticula_iou_regions(const MotorReticula *r,
+                               const MotorT3 *m,
+                               const MotorT3Pose *pose,
+                               const float joints_px[MOTOR_T3_NJOINTS][2],
+                               MotorReticulaIouRegion out[MRET_SECTIONS],
+                               int *out_observed_px,
+                               int *out_t3_px,
+                               int *out_intersection_px,
+                               int *out_union_px);
 
 int motor_reticula_build(MotorReticula *r,
                          const uint8_t *rgba, int w, int h,
