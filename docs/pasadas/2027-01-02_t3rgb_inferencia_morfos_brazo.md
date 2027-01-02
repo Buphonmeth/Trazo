@@ -129,3 +129,7 @@
 - Capa PRODUCTO: prototipo C de inferencia de morphs por contorno y su validación en memoria; mide la brecha de brazo/hombro y da un vector propuesto. No promueve candidato, no exporta, no valida la base.
 - Activo reutilizable: propuesta JSON/CSV reproducible y sonda C del camino de la app; el modelo canónico queda intacto.
 - ¿Se abandonó alguna parte necesaria del flujo? No; la persistencia y reexportación quedan pendientes de decisión explícita.
+
+## Nota posterior (misma fecha)
+
+Tras este reporte el usuario eligió **A** y corrigió el planteamiento de control: el vector se aplicó a un candidato mediante un bloque de memoria compartida C (`Local\TrazoBlenderSync`) leído por Blender. Resultado: candidato `B299A498…`, bin `9BA9C4E4…`, manifiesto `77883319…`, registro `44802A0A…`; IoU global 0,868890 y BRAZO_SUP_L 0,662966 en el harness de Foto. El detalle está en `docs/pasadas/2027-01-02_t3rgb_aplicado_shared_memory_blender.md`. Las frases de este reporte sobre "no persistida" describen el estado de la inferencia antes de esa aplicación.
