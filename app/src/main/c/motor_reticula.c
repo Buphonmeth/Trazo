@@ -752,7 +752,17 @@ static uint8_t *build_mask(const uint8_t *rgba, int w, int h,
                 int dr = (int)row[x * 4 + 0] - r;
                 int dg = (int)row[x * 4 + 1] - g;
                 int db = (int)row[x * 4 + 2] - b;
-                if (dr * dr + dg * dg + db * db > 30 * 30) {
+                /* Un brazo en sombra puede quedar a <30 unidades RGB del
+                 * gris de fondo y perderse, aunque conserve R>G>B. Se admite
+                 * tambien si es mas calido que el fondo de su fila; el umbral
+                 * RGB no cambia y las imagenes con alfa no pasan por aqui. */
+                int d2 = dr * dr + dg * dg + db * db;
+                int warm_rg = (row[x * 4 + 0] - row[x * 4 + 1]) - (r - g);
+                int warm_rb = (row[x * 4 + 0] - row[x * 4 + 2]) - (r - b);
+                if (d2 > 30 * 30 ||
+                    (warm_rg > 8 && warm_rb > 10 &&
+                     row[x * 4 + 0] > row[x * 4 + 1] &&
+                     row[x * 4 + 1] >= row[x * 4 + 2])) {
                     fg[(size_t)y * (size_t)w + (size_t)x] = 1;
                 }
             }
