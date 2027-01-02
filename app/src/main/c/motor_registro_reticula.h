@@ -29,22 +29,11 @@
 #define MREG_VERSION 3
 #define MREG_HEADER_BYTES 292
 #define MREG_SECTIONS 17
-#define MREG_VIEWS 6
+#define MREG_VIEWS MRET_VIEWS
 #define MREG_VIEW_THRESHOLD 0.35f
 #define MREG_TOL_GEOM_M 0.0005f
 
-/* Máscara de bits de la retícula. El frente de T3 es -Y, de modo que
- * n_depth = -n_y. El lado se decide por la x del vértice/centroide:
- * -X = lateral izquierdo de la imagen frontal, +X = lateral derecho. */
-enum {
-    RET_FRONT  = 1u << 0,
-    RET_BACK   = 1u << 1,
-    RET_TOP    = 1u << 2,
-    RET_BOTTOM = 1u << 3,
-    RET_LEFT   = 1u << 4,
-    RET_RIGHT  = 1u << 5
-};
-
+/* RET_FRONT..RET_RIGHT están definidos en motor_reticula.h. */
 enum {
     MREG_VIEW_FRONT = 0,
     MREG_VIEW_BACK,

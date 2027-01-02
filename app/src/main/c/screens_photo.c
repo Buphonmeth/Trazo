@@ -468,6 +468,9 @@ static void draw_skeleton(App *a, UiRect art, float ox, float oy, float dw, floa
 #define POSE_MAX_T 20000
 static MotorT3 g_motor;
 static int g_motor_ready = 0;
+/* Registro v3 persistente para alimentar el filtro de vistas de la retícula. */
+static MotorRegistroReticula g_registro_reticula;
+static int g_registro_reticula_ready = 0;
 /* Copia de las claves base cargadas del .bin. Los valores iniciales NO son
  * cero (p. ej. muslo 0.226, pantorrilla 0.128, busto 1.0), así que reiniciar
  * el análisis restaura esta copia en lugar de hacer memset a cero. */
@@ -721,6 +724,29 @@ static const char *photo_name(const char *path) {
     return name;
 }
 
+/* Carga una vez el registro v3 y entrega sus máscaras al filtro de vistas de
+ * motor_reticula_build. Si no coincide con el modelo, el filtro queda apagado;
+ * la inferencia de morfos seguirá avisando de que falta el registro. */
+static int photo_registro_reticula_ensure(void) {
+    if (g_registro_reticula_ready) return 1;
+    if (!g_motor_ready) return 0;
+    memset(&g_registro_reticula, 0, sizeof(g_registro_reticula));
+    char regpath[1024];
+    snprintf(regpath, sizeof(regpath),
+             "%s\\..\\assets\\models\\motor\\reticula_modelo_registro.bin", plat_exe_dir());
+    float geom_err = -1.0f;
+    if (!motor_registro_reticula_load(&g_registro_reticula, regpath) ||
+        !motor_registro_reticula_verificar_modelo(&g_registro_reticula, &g_motor, &geom_err)) {
+        motor_registro_reticula_free(&g_registro_reticula);
+        motor_reticula_clear_view_filter();
+        return 0;
+    }
+    g_registro_reticula_ready = 1;
+    motor_reticula_set_view_filter(g_registro_reticula.view_mask, g_registro_reticula.n_nodes,
+                                   g_registro_reticula.tri_view_mask, g_registro_reticula.n_tris);
+    return 1;
+}
+
 static int motor_pose_load(void) {
     if (g_motor_ready) return 1;
     char path[1024];
@@ -733,6 +759,7 @@ static int motor_pose_load(void) {
                    (size_t)g_motor.n_keys * sizeof(float));
     }
     g_motor_ready = 1;
+    (void)photo_registro_reticula_ensure();
     (void)photo_preview_sync_from_motor();
     return 1;
 }

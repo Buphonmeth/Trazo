@@ -57,6 +57,59 @@ static const char *SEC_NAMES[MRET_SECTIONS] = {
     "PANTORRILLA_L", "PANTORRILLA_R", "PIE_L", "PIE_R"
 };
 
+/* Filtro de vistas: las máscaras son propiedad del registro v3 cargado por la
+ * app y se mantienen vivas mientras se construyan retículas. */
+static const uint8_t *g_view_filter_nodes = NULL;
+static const uint8_t *g_view_filter_tris = NULL;
+static uint32_t g_view_filter_n_nodes = 0;
+static uint32_t g_view_filter_n_tris = 0;
+
+void motor_reticula_set_view_filter(const uint8_t *view_mask_nodes, uint32_t n_nodes,
+                                    const uint8_t *view_mask_tris, uint32_t n_tris) {
+    g_view_filter_nodes = view_mask_nodes;
+    g_view_filter_tris = view_mask_tris;
+    g_view_filter_n_nodes = n_nodes;
+    g_view_filter_n_tris = n_tris;
+}
+
+void motor_reticula_clear_view_filter(void) {
+    g_view_filter_nodes = NULL;
+    g_view_filter_tris = NULL;
+    g_view_filter_n_nodes = 0;
+    g_view_filter_n_tris = 0;
+}
+
+static int reticula_camara_frontal_estricta(const MotorT3Pose *pose) {
+    if (!pose) return 0;
+    double fy = 1.0;
+    if (pose->cam_3d) {
+        double fx = pose->cam_forward[0];
+        double fyy = pose->cam_forward[1];
+        double fz = pose->cam_forward[2];
+        double len = sqrt(fx * fx + fyy * fyy + fz * fz);
+        if (len < 0.5) return 0;
+        fy = fyy / len;
+    }
+    return fy >= (double)MRET_FRONT_VIEW_MIN_FY;
+}
+
+static int reticula_filtro_vistas_activo(const MotorT3 *m, const MotorT3Pose *pose) {
+    if (!m || !pose || !g_view_filter_nodes) return 0;
+    if (g_view_filter_n_nodes != m->n_kept) return 0;
+    return reticula_camara_frontal_estricta(pose);
+}
+
+static int reticula_mask_frontal_permitida(uint8_t mask) {
+    /* Estricto: cualquier RET_BACK queda fuera, aunque también tenga LEFT/RIGHT;
+     * además debe tener al menos FRONT, LEFT o RIGHT. */
+    return (mask & RET_BACK) == 0 && (mask & MRET_FRONT_ALLOWED_MASK) != 0;
+}
+
+static int reticula_nodo_permitido(uint32_t idx) {
+    if (idx >= g_view_filter_n_nodes) return 0;
+    return reticula_mask_frontal_permitida(g_view_filter_nodes[idx]);
+}
+
 const char *motor_reticula_section_name(int sec) {
     if (sec < 0 || sec >= MRET_SECTIONS) return "DESCONOCIDA";
     return SEC_NAMES[sec];
@@ -1255,6 +1308,8 @@ int motor_reticula_build(MotorReticula *r,
     motor_reticula_free(r);
     r->w = w;
     r->h = h;
+    int filtro_frontal = reticula_filtro_vistas_activo(m, pose);
+    r->view_filter_active = filtro_frontal;
 
     r->mask = build_mask(rgba, w, h, joints_px, &r->mask_pixels);
     if (!r->mask || r->mask_pixels < 16) { motor_reticula_free(r); return 0; }
@@ -1532,6 +1587,7 @@ int motor_reticula_build(MotorReticula *r,
     double sum1 = 0.0; int n1 = 0;
     for (int k = 0; k < ntb; k++) {
         int32_t i = t3bverts[k];
+        if (filtro_frontal && !reticula_nodo_permitido((uint32_t)i)) continue;
         float qx, qy, err;
         if (!nearest_pixel(&obs_outer, t3px[(size_t)i * 2], t3px[(size_t)i * 2 + 1],
                            &qx, &qy, &err)) continue;
@@ -1643,7 +1699,11 @@ int motor_reticula_build(MotorReticula *r,
                 if (a1 < 0 || (uint32_t)a1 >= m->n_kept) a1 = -1;
                 if (a2 < 0 || (uint32_t)a2 >= m->n_kept) a2 = -1;
             }
-            if (a0 >= 0 && a1 >= 0 && a2 >= 0) {
+            if (a0 >= 0 && a1 >= 0 && a2 >= 0 &&
+                (!filtro_frontal ||
+                 (reticula_nodo_permitido((uint32_t)a0) &&
+                  reticula_nodo_permitido((uint32_t)a1) &&
+                  reticula_nodo_permitido((uint32_t)a2)))) {
                 float x0 = t3px[(size_t)a0 * 2], y0 = t3px[(size_t)a0 * 2 + 1];
                 float x1 = t3px[(size_t)a1 * 2], y1 = t3px[(size_t)a1 * 2 + 1];
                 float x2 = t3px[(size_t)a2 * 2], y2 = t3px[(size_t)a2 * 2 + 1];
@@ -1677,17 +1737,27 @@ int motor_reticula_build(MotorReticula *r,
                 if (bv >= 0) {
                     btx = t3px[(size_t)bv * 2]; bty = t3px[(size_t)bv * 2 + 1];
                     bd = dist_px(p.ox, p.oy, btx, bty);
-                    used = 1;
+                    if (filtro_frontal && !reticula_nodo_permitido((uint32_t)bv)) {
+                        bv = -1; btx = 0.0f; bty = 0.0f; bd = 0.0f;
+                    } else {
+                        used = 1;
+                    }
                 }
             }
         }
         if (!used) {
             for (int j = 0; j < n_inframe; j++) {
                 int32_t k = t3_inframe[j];
+                if (filtro_frontal && !reticula_nodo_permitido((uint32_t)k)) continue;
                 float tx = t3px[(size_t)k * 2], ty = t3px[(size_t)k * 2 + 1];
                 float dd = dist_px(p.ox, p.oy, tx, ty);
                 if (bv < 0 || dd < bd) { bv = k; btx = tx; bty = ty; bd = dd; }
             }
+        }
+        if (bv < 0) {
+            r->obs_v_covered[i] = 0;
+            r->obs_v_t3_gap[i] = 0.0f;
+            continue;
         }
         p.type = 4; p.t3_idx = bv; p.tx = btx; p.ty = bty; p.err_px = bd;
         p.w0 = 1.0f;
@@ -1798,14 +1868,14 @@ int motor_reticula_write(const MotorReticula *r, const char *dir) {
                "  \"surface_pairs\": %d, \"surface_rms_px\": %.4f,\n"
                "  \"outside_pairs\": %d, \"outside_gap_rms_px\": %.4f,\n"
                "  \"obs_covered_ratio\": %.4f, \"mask_iou\": %.4f, \"edt_used_contour\": %d, "
-               "\"edt_used_verts\": %d, \"edt_ok\": %d,\n  \"uses_ai\": false,\n"
+               "\"edt_used_verts\": %d, \"edt_ok\": %d, \"view_filter_active\": %d,\n  \"uses_ai\": false,\n"
                "  \"methods\": \"mascara por bandas con umbral fijo 30; reticula con bordes interiores; Delaunay propia; correspondencias con baricentricas; rasterizado T3 frontal y silueta global z-buffer\",\n"
                "  \"limits\": \"La mascara no es GrabCut. La pose puede ser 2D o 3D ortografica. El error de superficie es al vertice T3 del triangulo (resolucion). mask_iou se calibro en sintetico; el umbral 0.91 no esta validado en foto real.\"\n}\n",
             r->w, r->h, r->mask_pixels, r->n_obs_verts, r->n_obs_tris, n0,
             (double)r->err_joints_px, n1, (double)r->err_t3_to_obs_px, n2,
             (double)r->err_obs_to_t3_px, n3, (double)r->err_obs_surf_px, n4,
             (double)r->err_obs_vert_px, (double)r->obs_covered_ratio, (double)r->mask_iou,
-            r->edt_used_contour, r->edt_used_verts, r->edt_ok);
+            r->edt_used_contour, r->edt_used_verts, r->edt_ok, r->view_filter_active);
     fclose(f);
     return 1;
 }

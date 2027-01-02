@@ -36,10 +36,24 @@ extern "C" {
 #endif
 
 #define MRET_SECTIONS 17
+#define MRET_VIEWS 6
 #define MOTOR_RETICULA_MIN_COVERAGE 0.75f
 /* Corte provisional de silueta global; se eligió sobre train del banco
  * pose_bench_R1 y se comprobó en holdout. No es un gate CP2 aprobado. */
 #define MOTOR_RETICULA_MIN_IOU 0.91f
+/* Vista frontal estricta: cam_forward.y (unidad) dentro de ~10° del frente. */
+#define MRET_FRONT_VIEW_MIN_FY 0.9848f
+
+/* Máscara de superficie de la retícula T3. En T3 el frente es -Y. */
+enum {
+    RET_FRONT  = 1u << 0,
+    RET_BACK   = 1u << 1,
+    RET_TOP    = 1u << 2,
+    RET_BOTTOM = 1u << 3,
+    RET_LEFT   = 1u << 4,
+    RET_RIGHT  = 1u << 5
+};
+#define MRET_FRONT_ALLOWED_MASK (RET_FRONT | RET_LEFT | RET_RIGHT)
 
 enum {
     MRET_PAIR_JOINT     = 0,  /* articulacion manual -> articulacion T3 */
@@ -100,6 +114,7 @@ typedef struct {
     int edt_used_contour;
     int edt_used_verts;
     int edt_ok;
+    int view_filter_active;   /**< filtro frontal estricto aplicado en este build */
 } MotorReticula;
 
 const char *motor_reticula_section_name(int sec);
@@ -114,6 +129,16 @@ int motor_reticula_build(MotorReticula *r,
 void motor_reticula_free(MotorReticula *r);
 
 int motor_reticula_write(const MotorReticula *r, const char *dir);
+
+/** Registra las máscaras v3 que usará motor_reticula_build. El filtro frontal
+ *  actual comprueba los vértices de destino (tipos 1/4) y los tres vértices del
+ *  triángulo (tipo 3); view_mask_tris queda disponible para el cotejo por
+ *  triángulo. Los punteros son de solo lectura y deben seguir vivos mientras se
+ *  construyan retículas. */
+void motor_reticula_set_view_filter(const uint8_t *view_mask_nodes, uint32_t n_nodes,
+                                    const uint8_t *view_mask_tris, uint32_t n_tris);
+/** Desactiva el filtro de vistas hasta una nueva carga del registro. */
+void motor_reticula_clear_view_filter(void);
 
 /** Comprueba la cobertura provisional de la retícula. Devuelve 1 si es
  *  suficiente; si no, escribe el motivo en reason. No sustituye a CP2. */
