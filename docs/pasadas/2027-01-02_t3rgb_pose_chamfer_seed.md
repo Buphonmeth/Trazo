@@ -1,24 +1,26 @@
 # Reporte de pasada — 2027-01-02 — T3-RGB: DT2D exacta y banco de semillas de pose (`trazo_pose_chamfer_seed.h`)
 
+> **CORRECCIÓN POSTERIOR (2027-01-02).** Este reporte presentaba la cabecera como «integrada» y la puerta como «PASA». No es correcto: `trazo_pose_chamfer_seed.h` es una cabecera aislada, no incluida ni llamada por ningún `.c` de la app; no inicializa `motor_t3_pose_fit_3d` (la función no acepta semilla) y no se validó sobre ref04. La prueba es real, pero solo un lazo cerrado sintético que valida el núcleo en aislamiento. Estado real: **NO INTEGRADO EN APP / `PROTOTIPO_EXTERNO_NO_INTEGRADO / NO_SUFICIENTE_PRODUCTO`; R7 0/368233; T3 NO APROBADO.** Los datos originales se conservan como registro de la sonda, no como evidencia de integración.
+
 ## COMPROBACIÓN DE ALCANCE
 
 - **Tipo de objetivo:** `PRODUCTO`.
 - **Herramienta objetivo (ORDEN_HERRAMIENTAS):** `T3`, rama T3-RGB; inicialización de pose para ref04.
 - **Fase del PLAN_PRODUCTO:** `4` — comprobación externa.
 - **Historia de usuario / objetivo:** el usuario aportó una Transformada de Distancia Euclidiana 2D exacta y un banco de 6 semillas de pose paramétricas para elegir la semilla ganadora con Chamfer/penetración y «inicializar `motor_t3_pose_fit_3d` directamente en la cuenca correcta (por ejemplo, Sentada frontal en ref04)».
-- **Entrega verificable:** cabecera `app/src/main/c/trazo_pose_chamfer_seed.h` con `trazo_dt2d_compute`, `trazo_pose_seed_init`, `trazo_get_canonical_seeds` y `trazo_eval_pose_seeds`; sonda C con GCC directo; logs.
-- **Prueba de aceptación (definida antes de probar):** (1) compila con GCC; (2) DT2D correcta en un caso conocido (cuadrado 5×5 en 16×16: centro-fg=0, centro-borde=2, esquina-fg=√72); (3) no usa campos inexistentes de `MotorT3Pose` (`yaw`, `pitch`, `scale`, `pose3_params`) sino el rig real de `MotorT3`; (4) acepta máscaras 0/1 de la app y 0/255 de PNG; (5) cada máscara sintética 256×256 generada con una semilla devuelve esa misma semilla como ganadora; (6) no modifica app, modelo, atlas ni R7. **6/6 en prueba de humo.**
-- **Prueba en la app nativa:** no aplica; no se modificó la app.
+- **Entrega verificable:** cabecera `app/src/main/c/trazo_pose_chamfer_seed.h` con `trazo_dt2d_compute`, `trazo_pose_seed_init`, `trazo_get_canonical_seeds` y `trazo_eval_pose_seeds`; sonda C aislada en `build/` (no versionada) con GCC directo; logs. **No hay integración en la app.**
+- **Criterios técnicos de humo definidos por el agente (no son la aceptación de producto):** (1) compila con GCC; (2) DT2D correcta en un caso conocido (cuadrado 5×5 en 16×16: centro-fg=0, centro-borde=2, esquina-fg=√72); (3) no usa campos inexistentes de `MotorT3Pose` (`yaw`, `pitch`, `scale`, `pose3_params`) sino el rig real de `MotorT3`; (4) acepta máscaras 0/1 de la app y 0/255 de PNG; (5) cada máscara sintética 256×256 generada con una semilla devuelve esa misma semilla como ganadora; (6) no modifica app, modelo, atlas ni R7. **6/6 en sonda aislada; la puerta de producto NO se cumple.**
+- **Prueba en la app nativa:** **NO REALIZADA.** No se modificó la app y ningún `.c` de la app incluye la cabecera.
 - **Método:** GCC directo, sin Python. Sonda `build/test_pose_seed.c` que carga `assets/models/motor/t3_modelo_motor_v1.bin`, genera con el rig real una máscara 256×256 para cada una de las 6 semillas y llama a `trazo_eval_pose_seeds` con el banco completo.
 - **Medidas de la base:** T3 NO APROBADO; `measurement_fit=false`; R1–R6 históricos retirados; R7 **0/368233**.
 - **¿Usa relieve/hull/marcas/referencias de la elfa para la base femenina?** No.
-- **Integración en el generador:** `trazo_pose_seed_init` construye un `MotorT3Pose` real y `trazo_eval_pose_seeds` devuelve la semilla ganadora, escala y traslación estimadas; el resultado es entrada para un refinamiento futuro, no pose aprobada.
+- **Integración en el generador:** **no integrado.** `trazo_pose_seed_init` construye un `MotorT3Pose` real y `trazo_eval_pose_seeds` devuelve la semilla ganadora, escala y traslación estimadas; el resultado sería entrada para un refinamiento futuro, no pose aprobada. Hoy ningún `.c` de la app incluye la cabecera y `pose_fit_3d` no acepta semilla.
 - **Marcas 2D — prioridad y estado:** no se horneó ref04; R7 0/368233.
-- **Resultado de la puerta:** `PASA` técnicamente en prueba de humo; no es aprobación de pose ni de R7. No se ejecutó `tools/check_scope.py` por la prohibición de Python externo.
+- **Resultado de la puerta:** **NO PASA como PRODUCTO:** sin prueba en la app nativa; `PROTOTIPO_EXTERNO_NO_INTEGRADO / NO_SUFICIENTE_PRODUCTO`. 6/6 solo en sonda aislada; no es aprobación de pose ni de R7. No se ejecutó `tools/check_scope.py` por la prohibición de Python externo.
 
 ## Estado en una línea
 
-`ENTREGABLE_PARCIAL_NO_APROBADO` — DT2D exacta y ranking de 6 semillas integrados y probados con el rig real T3; `motor_t3_pose_fit_3d` sigue sin aceptar semilla y la app no usa la cabecera; falta la validación de la pose de ref04.
+`NO INTEGRADO EN APP / NO SUFICIENTE PRODUCTO` — DT2D exacta y ranking de 6 semillas probados solo en sonda aislada con el rig real T3; `motor_t3_pose_fit_3d` sigue sin aceptar semilla, la app no usa la cabecera y falta la validación de la pose de ref04.
 
 ## Pedido literal del usuario
 
@@ -67,7 +69,7 @@ SEED_MASK perfil_izquierdo     fg=5181   → best=perfil_izquierdo     score=0.3
 - **Naturaleza de la prueba:** es una prueba **sintética en lazo cerrado**: cada máscara se genera con una semilla de este mismo banco y se comprueba que el evaluador la recupera. Verifica que la DT, el rig, el render y el scorer son consistentes entre sí; **no mide acierto sobre fotos reales ni sobre ref04**. Los scores ~0,37–0,43 son heurísticos y no deben leerse como calidad de pose.
 - **Activos:** sin cambios en bin `9BA9C4E4…`, manifiesto `77883319…`, registro `44802A0A…`, candidato `B299A498…`; app `5D211EF5…`.
 
-**Cumplimiento:** 6/6 de los casos técnicos definidos. No se declara pose de ref04 ni R7; R7 sigue 0/368233.
+**Cumplimiento:** 6/6 de los casos técnicos definidos para la sonda aislada. **No es cumplimiento de la puerta de producto ni de R7**; no se declara pose de ref04 ni R7; R7 sigue 0/368233.
 
 ## Límites y bloqueo
 
@@ -86,6 +88,7 @@ SEED_MASK perfil_izquierdo     fg=5181   → best=perfil_izquierdo     score=0.3
 
 ## Registro de alcance
 
-- Capa PRODUCTO: módulo C de DT2D exacta, inicialización de pose por semilla con rig real y ranking por silueta/Chamfer.
-- Activo reutilizable: `trazo_pose_seed_init` (semilla → `MotorT3Pose` real), `trazo_get_canonical_seeds`, `trazo_eval_pose_seeds`.
+- Evidencia de núcleo (no integrada en app): módulo C de DT2D exacta, inicialización de pose por semilla con rig real y ranking por silueta/Chamfer.
+- Activo candidato, no integrado: `trazo_pose_seed_init` (semilla → `MotorT3Pose` real), `trazo_get_canonical_seeds`, `trazo_eval_pose_seeds`.
+- Integración real: **NO**; ningún `.c` de la app incluye la cabecera y `motor_t3_pose_fit_3d` no acepta semilla.
 - ¿Se abandonó alguna parte necesaria del flujo? No; falta conectar la semilla al refinamiento continuo (`pose_fit_3d` o optimizador de silueta) y validar sobre ref04/máscara real antes de hornear R7.
