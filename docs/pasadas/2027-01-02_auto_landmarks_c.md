@@ -57,7 +57,7 @@
 
 ### Sonda sintética (GCC directo, sin Python)
 
-Código: `build/test_auto_landmarks.c` (ignorado por git). Antes del arreglo, con brazos separados daba `crotch=205`; después:
+Código: `tests/photo/test_auto_landmarks.c` (versionado). Antes del arreglo, con brazos separados daba `crotch=205`; después:
 
 ```text
 AUTO_TEST arms=0 ok=1 top=21 bot=460 neck=71 sh=96 crotch=260 split=1 armrows=0
@@ -69,7 +69,7 @@ AUTO_TEST_PASS
 
 ### Sonda con foto real (GCC directo, sin Python)
 
-Imagen: `docs/references/imagenes/referencia_rosa_combate.jpg` (render de referencia, no persona real; SHA-256 `CA88AB4E…`). Sonda: `build/test_photo_auto.c`; usa `photo_load` y `photo_auto_joints` de `photo.c`.
+Imagen: `docs/references/imagenes/referencia_rosa_combate.jpg` (render de referencia, no persona real; SHA-256 `CA88AB4E…`). Sonda: `tests/photo/test_photo_auto.c`; usa `photo_load` y `photo_auto_joints` de `photo.c`.
 
 ```text
 PHOTO_AUTO ok=1 img=422x760

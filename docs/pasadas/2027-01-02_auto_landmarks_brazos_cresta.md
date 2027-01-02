@@ -44,7 +44,7 @@
 
 ### Sonda directa del rastreador (GCC, sin Python)
 
-Código: `build/test_arm_track.c` (ignorado por git).
+Código: `tests/photo/test_arm_track.c` (versionado; instrucciones de compilación en `tests/photo/README.md`).
 
 ```text
 ARM_CASE T_right ok=1 elbow=(259.5,120.0) wrist=(319.0,135.0)
@@ -72,7 +72,7 @@ DETECTOR_CASE no_arms ok=1 ... (respaldo; sin brazos reales)
 
 ### Foto real (sonda `photo_load` + `photo_auto_joints`)
 
-Imagen: `docs/references/imagenes/referencia_rosa_combate.jpg` (render de referencia; SHA-256 `CA88AB4E…`), 422×760. Sonda final `build/test_photo_auto.exe`:
+Imagen: `docs/references/imagenes/referencia_rosa_combate.jpg` (render de referencia; SHA-256 `CA88AB4E…`), 422×760. Sonda `tests/photo/test_photo_auto.c`, ejecutada como `build/test_photo_auto.exe`:
 
 ```text
 PHOTO_AUTO ok=1 img=422x760
