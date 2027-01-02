@@ -35,6 +35,9 @@
 extern "C" {
 #endif
 
+struct MotorRegistroReticula;
+typedef struct MotorRegistroReticula MotorRegistroReticula;
+
 #define MRET_SECTIONS 17
 #define MRET_VIEWS 6
 #define MOTOR_RETICULA_MIN_COVERAGE 0.75f
@@ -43,6 +46,11 @@ extern "C" {
 #define MOTOR_RETICULA_MIN_IOU 0.91f
 /* Vista frontal estricta: cam_forward.y (unidad) dentro de ~10° del frente. */
 #define MRET_FRONT_VIEW_MIN_FY 0.9848f
+/* Tolerancia de horizonte para la normal de pose: solo se rechaza si
+ * normal_pose · fwd > +MRET_HORIZON_TAU. Debe quedar en [0.05, 0.15]. */
+#ifndef MRET_HORIZON_TAU
+#define MRET_HORIZON_TAU 0.10f
+#endif
 
 /* Máscara de superficie de la retícula T3. En T3 el frente es -Y. */
 enum {
@@ -124,21 +132,12 @@ int motor_reticula_build(MotorReticula *r,
                          const uint8_t *rgba, int w, int h,
                          const float joints_px[MOTOR_T3_NJOINTS][2],
                          const MotorT3 *m,
-                         const MotorT3Pose *pose);
+                         const MotorT3Pose *pose,
+                         const MotorRegistroReticula *reg);
 
 void motor_reticula_free(MotorReticula *r);
 
 int motor_reticula_write(const MotorReticula *r, const char *dir);
-
-/** Registra las máscaras v3 que usará motor_reticula_build. El filtro frontal
- *  actual comprueba los vértices de destino (tipos 1/4) y los tres vértices del
- *  triángulo (tipo 3); view_mask_tris queda disponible para el cotejo por
- *  triángulo. Los punteros son de solo lectura y deben seguir vivos mientras se
- *  construyan retículas. */
-void motor_reticula_set_view_filter(const uint8_t *view_mask_nodes, uint32_t n_nodes,
-                                    const uint8_t *view_mask_tris, uint32_t n_tris);
-/** Desactiva el filtro de vistas hasta una nueva carga del registro. */
-void motor_reticula_clear_view_filter(void);
 
 /** Comprueba la cobertura provisional de la retícula. Devuelve 1 si es
  *  suficiente; si no, escribe el motivo en reason. No sustituye a CP2. */

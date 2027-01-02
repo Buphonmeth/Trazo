@@ -26,6 +26,7 @@
  *     traducción; y falta validar con foto/vídeo real y clic real.
  */
 #include "motor_reticula.h"
+#include "motor_registro_reticula.h"
 #include <direct.h>
 #include <math.h>
 #include <stdint.h>
@@ -57,46 +58,29 @@ static const char *SEC_NAMES[MRET_SECTIONS] = {
     "PANTORRILLA_L", "PANTORRILLA_R", "PIE_L", "PIE_R"
 };
 
-/* Filtro de vistas: las máscaras son propiedad del registro v3 cargado por la
- * app y se mantienen vivas mientras se construyan retículas. */
-static const uint8_t *g_view_filter_nodes = NULL;
-static const uint8_t *g_view_filter_tris = NULL;
-static uint32_t g_view_filter_n_nodes = 0;
-static uint32_t g_view_filter_n_tris = 0;
-
-void motor_reticula_set_view_filter(const uint8_t *view_mask_nodes, uint32_t n_nodes,
-                                    const uint8_t *view_mask_tris, uint32_t n_tris) {
-    g_view_filter_nodes = view_mask_nodes;
-    g_view_filter_tris = view_mask_tris;
-    g_view_filter_n_nodes = n_nodes;
-    g_view_filter_n_tris = n_tris;
-}
-
-void motor_reticula_clear_view_filter(void) {
-    g_view_filter_nodes = NULL;
-    g_view_filter_tris = NULL;
-    g_view_filter_n_nodes = 0;
-    g_view_filter_n_tris = 0;
-}
-
-static int reticula_camara_frontal_estricta(const MotorT3Pose *pose) {
-    if (!pose) return 0;
-    double fy = 1.0;
+/* Filtro de vistas: recibe el registro explícitamente en cada build. No hay
+ * estado global de filtro. fwd es la dirección de avance de la cámara en mundo. */
+static int reticula_camara_forward(const MotorT3Pose *pose, double fwd[3]) {
+    if (!pose || !fwd) return 0;
+    fwd[0] = 0.0; fwd[1] = 1.0; fwd[2] = 0.0;
     if (pose->cam_3d) {
         double fx = pose->cam_forward[0];
-        double fyy = pose->cam_forward[1];
+        double fy = pose->cam_forward[1];
         double fz = pose->cam_forward[2];
-        double len = sqrt(fx * fx + fyy * fyy + fz * fz);
+        double len = sqrt(fx * fx + fy * fy + fz * fz);
         if (len < 0.5) return 0;
-        fy = fyy / len;
+        fwd[0] = fx / len; fwd[1] = fy / len; fwd[2] = fz / len;
     }
-    return fy >= (double)MRET_FRONT_VIEW_MIN_FY;
+    return 1;
 }
 
-static int reticula_filtro_vistas_activo(const MotorT3 *m, const MotorT3Pose *pose) {
-    if (!m || !pose || !g_view_filter_nodes) return 0;
-    if (g_view_filter_n_nodes != m->n_kept) return 0;
-    return reticula_camara_frontal_estricta(pose);
+static int reticula_filtro_vistas_activo(const MotorT3 *m, const MotorT3Pose *pose,
+                                         const MotorRegistroReticula *reg,
+                                         double fwd[3]) {
+    if (!m || !pose || !reg || !reg->loaded || !reg->view_mask) return 0;
+    if (reg->n_nodes != m->n_kept) return 0;
+    if (!reticula_camara_forward(pose, fwd)) return 0;
+    return fwd[1] >= (double)MRET_FRONT_VIEW_MIN_FY;
 }
 
 static int reticula_mask_frontal_permitida(uint8_t mask) {
@@ -105,9 +89,78 @@ static int reticula_mask_frontal_permitida(uint8_t mask) {
     return (mask & RET_BACK) == 0 && (mask & MRET_FRONT_ALLOWED_MASK) != 0;
 }
 
-static int reticula_nodo_permitido(uint32_t idx) {
-    if (idx >= g_view_filter_n_nodes) return 0;
-    return reticula_mask_frontal_permitida(g_view_filter_nodes[idx]);
+static int reticula_nodo_estatico_permitido(const MotorRegistroReticula *reg, uint32_t idx) {
+    if (!reg || !reg->view_mask || idx >= reg->n_nodes) return 0;
+    return reticula_mask_frontal_permitida(reg->view_mask[idx]);
+}
+
+static int reticula_normal_pose_permitida(const float *normal, const double fwd[3]) {
+    double dot = (double)normal[0] * fwd[0] + (double)normal[1] * fwd[1] +
+                 (double)normal[2] * fwd[2];
+    return dot <= (double)MRET_HORIZON_TAU;
+}
+
+static int reticula_nodo_permitido(const MotorRegistroReticula *reg, const float *vn_pose,
+                                   uint32_t idx, const double fwd[3]) {
+    if (!reticula_nodo_estatico_permitido(reg, idx)) return 0;
+    if (!vn_pose) return 0;
+    return reticula_normal_pose_permitida(vn_pose + (size_t)idx * 3, fwd);
+}
+
+static int reticula_triangulo_estatico_permitido(const MotorRegistroReticula *reg,
+                                                 int32_t a0, int32_t a1, int32_t a2) {
+    return reticula_nodo_estatico_permitido(reg, (uint32_t)a0) &&
+           reticula_nodo_estatico_permitido(reg, (uint32_t)a1) &&
+           reticula_nodo_estatico_permitido(reg, (uint32_t)a2);
+}
+
+static int reticula_normales_pose(const MotorT3 *m, const float *body,
+                                  float **vn_out, float **tn_out) {
+    if (!m || !body || !vn_out || !tn_out) return 0;
+    *vn_out = NULL; *tn_out = NULL;
+    size_t nk = (size_t)m->n_kept, nt = (size_t)m->n_tris;
+    if (!nk || !nt || !m->tris || !m->body_index) return 0;
+    float *vn = (float *)calloc(nk * 3, sizeof(float));
+    float *tn = (float *)calloc(nt * 3, sizeof(float));
+    if (!vn || !tn) { free(vn); free(tn); return 0; }
+    for (uint32_t ti = 0; ti < m->n_tris; ++ti) {
+        uint32_t u0 = m->tris[(size_t)ti * 3 + 0];
+        uint32_t u1 = m->tris[(size_t)ti * 3 + 1];
+        uint32_t u2 = m->tris[(size_t)ti * 3 + 2];
+        if (u0 >= m->n_verts || u1 >= m->n_verts || u2 >= m->n_verts) continue;
+        int32_t a0 = m->body_index[u0], a1 = m->body_index[u1], a2 = m->body_index[u2];
+        if (a0 < 0 || a1 < 0 || a2 < 0 || (uint32_t)a0 >= nk ||
+            (uint32_t)a1 >= nk || (uint32_t)a2 >= nk) continue;
+        const float *p0 = body + (size_t)a0 * 3;
+        const float *p1 = body + (size_t)a1 * 3;
+        const float *p2 = body + (size_t)a2 * 3;
+        double e1x = (double)p1[0] - p0[0], e1y = (double)p1[1] - p0[1],
+               e1z = (double)p1[2] - p0[2];
+        double e2x = (double)p2[0] - p0[0], e2y = (double)p2[1] - p0[1],
+               e2z = (double)p2[2] - p0[2];
+        double nx = e1y * e2z - e1z * e2y;
+        double ny = e1z * e2x - e1x * e2z;
+        double nz = e1x * e2y - e1y * e2x;
+        double len = sqrt(nx * nx + ny * ny + nz * nz);
+        if (!(len > 1e-20)) continue;
+        tn[(size_t)ti * 3 + 0] = (float)(nx / len);
+        tn[(size_t)ti * 3 + 1] = (float)(ny / len);
+        tn[(size_t)ti * 3 + 2] = (float)(nz / len);
+        vn[(size_t)a0 * 3 + 0] += (float)nx; vn[(size_t)a0 * 3 + 1] += (float)ny; vn[(size_t)a0 * 3 + 2] += (float)nz;
+        vn[(size_t)a1 * 3 + 0] += (float)nx; vn[(size_t)a1 * 3 + 1] += (float)ny; vn[(size_t)a1 * 3 + 2] += (float)nz;
+        vn[(size_t)a2 * 3 + 0] += (float)nx; vn[(size_t)a2 * 3 + 1] += (float)ny; vn[(size_t)a2 * 3 + 2] += (float)nz;
+    }
+    for (size_t i = 0; i < nk; ++i) {
+        double nx = vn[i * 3 + 0], ny = vn[i * 3 + 1], nz = vn[i * 3 + 2];
+        double len = sqrt(nx * nx + ny * ny + nz * nz);
+        if (len > 1e-20) {
+            vn[i * 3 + 0] = (float)(nx / len);
+            vn[i * 3 + 1] = (float)(ny / len);
+            vn[i * 3 + 2] = (float)(nz / len);
+        }
+    }
+    *vn_out = vn; *tn_out = tn;
+    return 1;
 }
 
 const char *motor_reticula_section_name(int sec) {
@@ -1303,12 +1356,14 @@ int motor_reticula_build(MotorReticula *r,
                          const uint8_t *rgba, int w, int h,
                          const float joints_px[MOTOR_T3_NJOINTS][2],
                          const MotorT3 *m,
-                         const MotorT3Pose *pose) {
+                         const MotorT3Pose *pose,
+                         const MotorRegistroReticula *reg) {
     if (!r || !rgba || !joints_px || !m || !pose || w <= 4 || h <= 4) return 0;
     motor_reticula_free(r);
     r->w = w;
     r->h = h;
-    int filtro_frontal = reticula_filtro_vistas_activo(m, pose);
+    double fwd[3] = {0.0, 1.0, 0.0};
+    int filtro_frontal = reticula_filtro_vistas_activo(m, pose, reg, fwd);
     r->view_filter_active = filtro_frontal;
 
     r->mask = build_mask(rgba, w, h, joints_px, &r->mask_pixels);
@@ -1482,6 +1537,7 @@ int motor_reticula_build(MotorReticula *r,
 
     int ok = 0;
     float *t3px = NULL, *body = NULL, *depth = NULL;
+    float *vn_pose = NULL, *tn_pose = NULL;
     int32_t *trimap = NULL;
     uint8_t *t3mask = NULL, *out3 = NULL, *t3omap = NULL, *t3sil = NULL;
     int32_t *pix2vert = NULL;
@@ -1516,6 +1572,7 @@ int motor_reticula_build(MotorReticula *r,
     tsec = NULL;
 
     if (!raster_t3(m, pose, &t3px, &body, &trimap, &t3mask, &depth, w, h)) goto done;
+    if (filtro_frontal && !reticula_normales_pose(m, body, &vn_pose, &tn_pose)) goto done;
     /* Silueta global del T3 para la puerta de forma: no depende del culling
      * frontal de raster_t3 ni de los triángulos seleccionados por la retícula. */
     t3sil = (uint8_t *)malloc((size_t)w * (size_t)h);
@@ -1587,7 +1644,8 @@ int motor_reticula_build(MotorReticula *r,
     double sum1 = 0.0; int n1 = 0;
     for (int k = 0; k < ntb; k++) {
         int32_t i = t3bverts[k];
-        if (filtro_frontal && !reticula_nodo_permitido((uint32_t)i)) continue;
+        if (filtro_frontal &&
+            !reticula_nodo_permitido(reg, vn_pose, (uint32_t)i, fwd)) continue;
         float qx, qy, err;
         if (!nearest_pixel(&obs_outer, t3px[(size_t)i * 2], t3px[(size_t)i * 2 + 1],
                            &qx, &qy, &err)) continue;
@@ -1701,9 +1759,8 @@ int motor_reticula_build(MotorReticula *r,
             }
             if (a0 >= 0 && a1 >= 0 && a2 >= 0 &&
                 (!filtro_frontal ||
-                 (reticula_nodo_permitido((uint32_t)a0) &&
-                  reticula_nodo_permitido((uint32_t)a1) &&
-                  reticula_nodo_permitido((uint32_t)a2)))) {
+                 (reticula_triangulo_estatico_permitido(reg, a0, a1, a2) &&
+                  reticula_normal_pose_permitida(tn_pose + (size_t)ti * 3, fwd)))) {
                 float x0 = t3px[(size_t)a0 * 2], y0 = t3px[(size_t)a0 * 2 + 1];
                 float x1 = t3px[(size_t)a1 * 2], y1 = t3px[(size_t)a1 * 2 + 1];
                 float x2 = t3px[(size_t)a2 * 2], y2 = t3px[(size_t)a2 * 2 + 1];
@@ -1737,7 +1794,8 @@ int motor_reticula_build(MotorReticula *r,
                 if (bv >= 0) {
                     btx = t3px[(size_t)bv * 2]; bty = t3px[(size_t)bv * 2 + 1];
                     bd = dist_px(p.ox, p.oy, btx, bty);
-                    if (filtro_frontal && !reticula_nodo_permitido((uint32_t)bv)) {
+                    if (filtro_frontal &&
+                        !reticula_nodo_permitido(reg, vn_pose, (uint32_t)bv, fwd)) {
                         bv = -1; btx = 0.0f; bty = 0.0f; bd = 0.0f;
                     } else {
                         used = 1;
@@ -1748,7 +1806,8 @@ int motor_reticula_build(MotorReticula *r,
         if (!used) {
             for (int j = 0; j < n_inframe; j++) {
                 int32_t k = t3_inframe[j];
-                if (filtro_frontal && !reticula_nodo_permitido((uint32_t)k)) continue;
+                if (filtro_frontal &&
+                    !reticula_nodo_permitido(reg, vn_pose, (uint32_t)k, fwd)) continue;
                 float tx = t3px[(size_t)k * 2], ty = t3px[(size_t)k * 2 + 1];
                 float dd = dist_px(p.ox, p.oy, tx, ty);
                 if (bv < 0 || dd < bd) { bv = k; btx = tx; bty = ty; bd = dd; }
@@ -1777,6 +1836,7 @@ done:
     free(px); free(py); free(is_outer);
     free(obs_edge.v); free(obs_outer.v); free(outside);
     free(t3px); free(body); free(trimap); free(t3mask); free(depth); free(out3);
+    free(vn_pose); free(tn_pose);
     free(t3sil);
     free(t3_outer.v); free(t3_any.v); free(t3omap); free(t3bverts); free(t3_inframe);
     free(t3_dist2); free(t3_src); free(v_dist2); free(v_src); free(pix2vert);
@@ -1868,14 +1928,15 @@ int motor_reticula_write(const MotorReticula *r, const char *dir) {
                "  \"surface_pairs\": %d, \"surface_rms_px\": %.4f,\n"
                "  \"outside_pairs\": %d, \"outside_gap_rms_px\": %.4f,\n"
                "  \"obs_covered_ratio\": %.4f, \"mask_iou\": %.4f, \"edt_used_contour\": %d, "
-               "\"edt_used_verts\": %d, \"edt_ok\": %d, \"view_filter_active\": %d,\n  \"uses_ai\": false,\n"
+               "\"edt_used_verts\": %d, \"edt_ok\": %d, \"view_filter_active\": %d, \"horizon_tau\": %.2f,\n  \"uses_ai\": false,\n"
                "  \"methods\": \"mascara por bandas con umbral fijo 30; reticula con bordes interiores; Delaunay propia; correspondencias con baricentricas; rasterizado T3 frontal y silueta global z-buffer\",\n"
                "  \"limits\": \"La mascara no es GrabCut. La pose puede ser 2D o 3D ortografica. El error de superficie es al vertice T3 del triangulo (resolucion). mask_iou se calibro en sintetico; el umbral 0.91 no esta validado en foto real.\"\n}\n",
             r->w, r->h, r->mask_pixels, r->n_obs_verts, r->n_obs_tris, n0,
             (double)r->err_joints_px, n1, (double)r->err_t3_to_obs_px, n2,
             (double)r->err_obs_to_t3_px, n3, (double)r->err_obs_surf_px, n4,
             (double)r->err_obs_vert_px, (double)r->obs_covered_ratio, (double)r->mask_iou,
-            r->edt_used_contour, r->edt_used_verts, r->edt_ok, r->view_filter_active);
+            r->edt_used_contour, r->edt_used_verts, r->edt_ok, r->view_filter_active,
+            (double)MRET_HORIZON_TAU);
     fclose(f);
     return 1;
 }
@@ -1993,7 +2054,7 @@ int motor_reticula_autotest(char *msg, int msg_cap) {
     for (int j = 0; j < MOTOR_T3_NJOINTS; j++)
         motor_t3_pose_project(&pose, pose.joints[j][0], pose.joints[j][1], pose.joints[j][2],
                               &joints[j][0], &joints[j][1]);
-    if (!motor_reticula_build(&r, img, w, h, joints, &m, &pose)) {
+    if (!motor_reticula_build(&r, img, w, h, joints, &m, &pose, NULL)) {
         printf("MOTOR_RETICULA_BUILD_FAIL\n");
         if (msg && msg_cap > 0) snprintf(msg, (size_t)msg_cap, "build fail");
         goto done;

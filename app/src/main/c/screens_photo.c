@@ -724,9 +724,7 @@ static const char *photo_name(const char *path) {
     return name;
 }
 
-/* Carga una vez el registro v3 y entrega sus máscaras al filtro de vistas de
- * motor_reticula_build. Si no coincide con el modelo, el filtro queda apagado;
- * la inferencia de morfos seguirá avisando de que falta el registro. */
+/* Carga una vez el registro v3. Cada build recibe su puntero explícitamente. */
 static int photo_registro_reticula_ensure(void) {
     if (g_registro_reticula_ready) return 1;
     if (!g_motor_ready) return 0;
@@ -738,12 +736,9 @@ static int photo_registro_reticula_ensure(void) {
     if (!motor_registro_reticula_load(&g_registro_reticula, regpath) ||
         !motor_registro_reticula_verificar_modelo(&g_registro_reticula, &g_motor, &geom_err)) {
         motor_registro_reticula_free(&g_registro_reticula);
-        motor_reticula_clear_view_filter();
         return 0;
     }
     g_registro_reticula_ready = 1;
-    motor_reticula_set_view_filter(g_registro_reticula.view_mask, g_registro_reticula.n_nodes,
-                                   g_registro_reticula.tri_view_mask, g_registro_reticula.n_tris);
     return 1;
 }
 
@@ -897,7 +892,7 @@ static int motor_refina_app(App *a) {
     MotorRefinaPoseResultado rr;
     memset(&rr, 0, sizeof(rr));
     if (!motor_refina_pose_reticula(&g_motor, &g_pose, p->img.rgba, w, h, joints,
-                                    6, &rr)) {
+                                    6, &rr, g_registro_reticula_ready ? &g_registro_reticula : NULL)) {
         app_toast(a, "No se pudo ejecutar el refinador de pose C");
         return 0;
     }
@@ -1055,7 +1050,8 @@ static int motor_reticula_app(App *a) {
     silueta_clear_result();
     free(g_rc_img); g_rc_img = NULL; g_rc_img_ready = 0; g_rc_w = g_rc_h = 0;
     g_apply_ready = 0;
-    int ok = motor_reticula_build(&g_reticula, work, W, H, jw, &g_motor, &pwork);
+    int ok = motor_reticula_build(&g_reticula, work, W, H, jw, &g_motor, &pwork,
+                                  g_registro_reticula_ready ? &g_registro_reticula : NULL);
     if (!ok) {
         free(work);
         app_toast(a, "No se pudo construir la retícula observada en C");
@@ -1169,25 +1165,14 @@ static int motor_inferencia_app(App *a) {
         app_toast(a, "No hay pose/retícula C válida para inferir morfos");
         return 0;
     }
-    /* Conecta el registro anotado de la retícula del candidato actual al modelo
-     * .bin: verifica posiciones y usa las secciones anotadas en la inferencia. */
-    MotorRegistroReticula reg;
-    memset(&reg, 0, sizeof(reg));
-    float reg_geom_err = -1.0f;
-    /* Ruta relativa al ejecutable, igual que el .bin: la app instalada en dist
-     * debe encontrar su registro aunque se lance desde dist u otro cwd. */
-    char regpath[1024];
-    snprintf(regpath, sizeof(regpath),
-             "%s\\..\\assets\\models\\motor\\reticula_modelo_registro.bin", plat_exe_dir());
-    int reg_ok = motor_registro_reticula_load(&reg, regpath);
-    if (reg_ok) reg_ok = motor_registro_reticula_verificar_modelo(&reg, &g_motor, &reg_geom_err);
-    int reg_overrides = 0;
-    if (reg_ok) {
-        reg_overrides = motor_registro_reticula_aplicar_secciones(&g_reticula, &reg);
-        if (reg_overrides <= 0) reg_ok = 0;
+    /* Usa el registro v3 persistente cargado con el modelo. */
+    if (!photo_registro_reticula_ensure()) {
+        app_toast(a, "El registro de retícula no coincide con el modelo actual");
+        return 0;
     }
-    if (!reg_ok) {
-        motor_registro_reticula_free(&reg);
+    int reg_overrides = motor_registro_reticula_aplicar_secciones(
+        &g_reticula, &g_registro_reticula);
+    if (reg_overrides <= 0) {
         app_toast(a, "El registro de retícula no coincide con el modelo actual");
         return 0;
     }
@@ -1216,21 +1201,19 @@ static int motor_inferencia_app(App *a) {
         inf_ok = motor_inferencia_morfos_complexion(&g_inf, &g_motor, &g_pose_rc, &g_reticula);
     }
     if (!inf_ok) {
-        motor_registro_reticula_free(&reg);
         app_toast(a, "No se pudo inferir la propuesta de morfos en C");
         return 0;
     }
     {
         MotorRegistroMedidas med;
-        if (motor_registro_reticula_medidas(&reg, &med)) {
+        if (motor_registro_reticula_medidas(&g_registro_reticula, &med)) {
             char rdir[1024], rpath[1200];
             snprintf(rdir, sizeof(rdir),
                      "%s\\..\\docs\\references\\motor_proporciones\\t3_rgb_v2\\reticula_modelo_R1",
                      plat_exe_dir());
             snprintf(rpath, sizeof(rpath), "%s\\RETICULA_MODELO_MEDIDAS.json", rdir);
-            (void)motor_registro_reticula_write_json(&reg, &med, rpath, reg_overrides);
+            (void)motor_registro_reticula_write_json(&g_registro_reticula, &med, rpath, reg_overrides);
         }
-        motor_registro_reticula_free(&reg);
     }
     g_inf_ready = 1;
     g_inf_seq++;
@@ -1287,7 +1270,8 @@ static int motor_inferencia_apply_app(App *a) {
     float min_net = (g_inf.min_entry_iou >= 0.70f) ? 1.2f : 2.0f;
     int ok = motor_inferencia_morfos_apply_validate(
         &res, &g_motor, &g_pose_rc, &g_inf, &g_reticula,
-        g_rc_img, g_rc_w, g_rc_h, g_rc_joints, min_net);
+        g_rc_img, g_rc_w, g_rc_h, g_rc_joints, min_net,
+        g_registro_reticula_ready ? &g_registro_reticula : NULL);
     if (!ok) { app_toast(a, "Falló la aplicación/validación de la propuesta"); return 0; }
     if (res.applied) {
         uint32_t applied_seq = g_inf_seq;
@@ -1631,7 +1615,8 @@ static int motor_ajuste_silueta_apply_app(App *a) {
     memset(&res, 0, sizeof(res));
     int ok = motor_ajuste_silueta_apply_validate(
         &res, &g_motor, &g_pose_rc, &g_silueta, &g_reticula,
-        g_rc_img, g_rc_w, g_rc_h, g_rc_joints, 0.015f);
+        g_rc_img, g_rc_w, g_rc_h, g_rc_joints, 0.015f,
+        g_registro_reticula_ready ? &g_registro_reticula : NULL);
     if (!ok) {
         app_toast(a, "Falló la aplicación/validación del ajuste de silueta");
         return 0;

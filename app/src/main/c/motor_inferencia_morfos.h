@@ -139,13 +139,14 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
  *  automáticamente si el error de contorno empeora o mejora menos de
  *  min_net_improvement_pct. Solo memoria: no guarda blend ni estado. */
 int motor_inferencia_morfos_apply_validate(MotorInferenciaApplyResult *res,
-                                           MotorT3 *m,
-                                           const MotorT3Pose *pose,
-                                           const MotorInferenciaMorfos *inf,
-                                           const MotorReticula *r_before,
-                                           const uint8_t *img, int w, int h,
-                                           const float joints[MOTOR_T3_NJOINTS][2],
-                                           float min_net_improvement_pct);
+    MotorT3 *m,
+    const MotorT3Pose *pose,
+    const MotorInferenciaMorfos *inf,
+    const MotorReticula *r_before,
+    const uint8_t *img, int w, int h,
+    const float joints[MOTOR_T3_NJOINTS][2],
+    float min_net_improvement_pct,
+    const MotorRegistroReticula *reg);
 
 /** Diagnóstico: jac_rms de todas las claves del modelo con el mismo conjunto
  *  de pares type 1 y pesos que usa el solver (section_mask, max_err_px,

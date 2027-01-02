@@ -17,6 +17,7 @@
 #define MOTOR_REFINA_POSE_H
 
 #include "motor_t3.h"
+#include "motor_reticula.h"
 
 typedef struct {
     int rounds_requested;
@@ -41,7 +42,8 @@ typedef struct {
 int motor_refina_pose_reticula(const MotorT3 *m, MotorT3Pose *pose,
                                const uint8_t *rgba, int w, int h,
                                const float joints_px[MOTOR_T3_NJOINTS][2],
-                               int rounds, MotorRefinaPoseResultado *out);
+                               int rounds, MotorRefinaPoseResultado *out,
+                               const MotorRegistroReticula *reg);
 
 /** Prueba sintética: imagen T3 con cámara 3D, articulaciones corrompidas y
  *  silueta verdadera; comprueba que el refiner mejora y no rompe la puerta. */

@@ -75,13 +75,14 @@ void motor_ajuste_silueta_free(MotorAjusteSilueta *out);
  *  de contorno, cobertura sin caída >0.02 y cero flips/geometría/inputs
  *  inválidos. Si falla, revierte exactamente al estado anterior. */
 int motor_ajuste_silueta_apply_validate(MotorAjusteSiluetaApplyResult *res,
-                                        MotorT3 *m,
-                                        const MotorT3Pose *pose,
-                                        const MotorAjusteSilueta *prop,
-                                        const MotorReticula *r_before,
-                                        const uint8_t *img, int w, int h,
-                                        const float joints[MOTOR_T3_NJOINTS][2],
-                                        float min_iou_gain);
+    MotorT3 *m,
+    const MotorT3Pose *pose,
+    const MotorAjusteSilueta *prop,
+    const MotorReticula *r_before,
+    const uint8_t *img, int w, int h,
+    const float joints[MOTOR_T3_NJOINTS][2],
+    float min_iou_gain,
+    const MotorRegistroReticula *reg);
 
 /** Autotest sintético: identidad, mejora conocida y rollback. */
 int motor_ajuste_silueta_autotest(const char *model_path);

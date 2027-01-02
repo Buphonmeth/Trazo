@@ -585,7 +585,8 @@ int motor_ajuste_silueta_apply_validate(MotorAjusteSiluetaApplyResult *res,
                                         const MotorReticula *r_before,
                                         const uint8_t *img, int w, int h,
                                         const float joints[MOTOR_T3_NJOINTS][2],
-                                        float min_iou_gain) {
+                                        float min_iou_gain,
+                                        const MotorRegistroReticula *reg) {
     if (!res || !m || !pose || !prop || !r_before || !img || !joints) return 0;
     memset(res, 0, sizeof(*res));
     res->iou_before = r_before->mask_iou;
@@ -631,7 +632,7 @@ int motor_ajuste_silueta_apply_validate(MotorAjusteSiluetaApplyResult *res,
 
     MotorReticula r_after;
     memset(&r_after, 0, sizeof(r_after));
-    if (!motor_reticula_build(&r_after, img, w, h, joints, m, pose)) {
+    if (!motor_reticula_build(&r_after, img, w, h, joints, m, pose, reg)) {
         memcpy(m->vert_offsets, backup, n_floats * sizeof(float));
         free(backup);
         res->rolled_back = 1;
@@ -797,7 +798,7 @@ int motor_ajuste_silueta_autotest(const char *model_path) {
         motor_t3_pose_project(&pose, pose.joints[j][0], pose.joints[j][1],
                               pose.joints[j][2], &joints[j][0], &joints[j][1]);
 
-    if (!motor_reticula_build(&r, img, w, h, joints, &m, &pose)) {
+    if (!motor_reticula_build(&r, img, w, h, joints, &m, &pose, NULL)) {
         printf("MOTOR_AJUSTE_SILUETA_RETICULA_ID_FAIL\n");
         goto done;
     }
@@ -810,7 +811,7 @@ int motor_ajuste_silueta_autotest(const char *model_path) {
            prop_id.status, prop_id.reason, (double)r.mask_iou,
            (double)prop_id.contour_rms_before_px);
 
-    if (!motor_reticula_build(&r_er, img_er, w, h, joints, &m, &pose)) {
+    if (!motor_reticula_build(&r_er, img_er, w, h, joints, &m, &pose, NULL)) {
         printf("MOTOR_AJUSTE_SILUETA_RETICULA_ER_FAIL\n");
         goto done;
     }
@@ -829,7 +830,7 @@ int motor_ajuste_silueta_autotest(const char *model_path) {
     MotorAjusteSiluetaApplyResult res;
     memset(&res, 0, sizeof(res));
     if (!motor_ajuste_silueta_apply_validate(&res, &m, &pose, &prop, &r_er,
-                                             img_er, w, h, joints, 0.015f)) {
+                                             img_er, w, h, joints, 0.015f, NULL)) {
         printf("MOTOR_AJUSTE_SILUETA_APPLY_ERROR\n");
         goto done;
     }
@@ -859,7 +860,7 @@ int motor_ajuste_silueta_autotest(const char *model_path) {
         bad.proposed_offsets[i] = -prop.proposed_offsets[i];
     int rb_ok = motor_ajuste_silueta_apply_validate(&res_bad, &m, &pose, &bad,
                                                     &r_er, img_er, w, h,
-                                                    joints, 0.015f);
+                                                    joints, 0.015f, NULL);
     if (rb_ok) mas_log_result("ROLLBACK", &res_bad);
     int rollback_ok = rb_ok && res_bad.applied == 0 && res_bad.rolled_back == 1;
     if (m.vert_offsets && rollback_ok) {

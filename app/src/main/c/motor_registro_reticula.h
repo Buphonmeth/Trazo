@@ -43,7 +43,7 @@ enum {
     MREG_VIEW_RIGHT
 };
 
-typedef struct MotorRegistroReticula {
+struct MotorRegistroReticula {
     int loaded;
     uint32_t version;
     uint32_t n_nodes, n_edges, n_tris, n_sections;
@@ -60,7 +60,8 @@ typedef struct MotorRegistroReticula {
     uint32_t *edges;     /* [n_edges*2] */
     uint32_t *tris;      /* [n_tris*3] */
     uint8_t *tri_view_mask; /* [n_tris] máscara RET_* por triángulo */
-} MotorRegistroReticula;
+};
+typedef struct MotorRegistroReticula MotorRegistroReticula;
 
 typedef struct MotorRegistroMedidas {
     int ok;

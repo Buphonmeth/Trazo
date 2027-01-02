@@ -618,7 +618,8 @@ int motor_inferencia_morfos_apply_validate(MotorInferenciaApplyResult *res,
                                            const MotorReticula *r_before,
                                            const uint8_t *img, int w, int h,
                                            const float joints[MOTOR_T3_NJOINTS][2],
-                                           float min_net_improvement_pct) {
+                                           float min_net_improvement_pct,
+                                           const MotorRegistroReticula *reg) {
     if (!res || !m || !pose || !inf || !r_before || !img || !joints) return 0;
     memset(res, 0, sizeof(*res));
 
@@ -657,7 +658,7 @@ int motor_inferencia_morfos_apply_validate(MotorInferenciaApplyResult *res,
 
     MotorReticula r_after;
     memset(&r_after, 0, sizeof(r_after));
-    if (!motor_reticula_build(&r_after, img, w, h, joints, m, pose)) {
+    if (!motor_reticula_build(&r_after, img, w, h, joints, m, pose, reg)) {
         for (int j = 0; j < inf->n_keys; ++j) {
             m->key_values[inf->key_index[j]] = backup[j];
         }
@@ -952,7 +953,7 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     float bt = m.key_values[kt], bc = m.key_values[kc];
     float joints[MOTOR_T3_NJOINTS][2];
     if (!inf_render(&m, &pose, img, w, h, joints) ||
-        !motor_reticula_build(&r_id, img, w, h, joints, &m, &pose) ||
+        !motor_reticula_build(&r_id, img, w, h, joints, &m, &pose, NULL) ||
         !motor_inferencia_morfos_default(&id, &m, &pose, &r_id)) {
         printf("MOTOR_INFERENCIA_MORFOS_IDENTITY_BUILD_FAIL\n");
         goto done;
@@ -999,7 +1000,7 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     int rendered = inf_render(&m, &pose, img, w, h, joints);
     m.key_values[kt] = bt;
     m.key_values[kc] = bc;
-    if (!rendered || !motor_reticula_build(&r_dose, img, w, h, joints, &m, &pose) ||
+    if (!rendered || !motor_reticula_build(&r_dose, img, w, h, joints, &m, &pose, NULL) ||
         !motor_inferencia_morfos_default(&dose, &m, &pose, &r_dose)) {
         printf("MOTOR_INFERENCIA_MORFOS_DOSE_BUILD_FAIL\n");
         goto done;
@@ -1042,7 +1043,7 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     MotorInferenciaApplyResult app_res;
     memset(&app_res, 0, sizeof(app_res));
     int app_ok = motor_inferencia_morfos_apply_validate(&app_res, &m, &pose, &dose,
-                                                        &r_dose, img, w, h, joints, 2.0f);
+                                                        &r_dose, img, w, h, joints, 2.0f, NULL);
     m.key_values[kt] = bt;
     m.key_values[kc] = bc;
     printf("MOTOR_INFERENCIA_APPLY applied=%d rollback=%d rms_before=%.3f rms_after=%.3f "
@@ -1058,7 +1059,7 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     bad.proposed[0] = 1.0f;
     bad.proposed[1] = 1.0f;
     int rb_ok = motor_inferencia_morfos_apply_validate(&rb_res, &m, &pose, &bad,
-                                                       &r_dose, img, w, h, joints, 2.0f);
+                                                       &r_dose, img, w, h, joints, 2.0f, NULL);
     m.key_values[kt] = bt;
     m.key_values[kc] = bc;
     int restored = (fabsf(m.key_values[kt] - bt) < 1e-7f &&
@@ -1077,7 +1078,7 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     pose.quality = 0.0f;
     snprintf(pose.reject_reason, sizeof(pose.reject_reason), "prueba_gate");
     int gate_ok = motor_inferencia_morfos_apply_validate(&gate_res, &m, &pose, &dose,
-                                                         &r_dose, img, w, h, joints, 2.0f) &&
+                                                         &r_dose, img, w, h, joints, 2.0f, NULL) &&
                   gate_res.applied == 0 && gate_res.rolled_back == 0 &&
                   strcmp(gate_res.reason, "pose_rechazada_sin_aplicar") == 0 &&
                   fabsf(m.key_values[kt] - bt) < 1e-7f &&

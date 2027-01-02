@@ -213,9 +213,9 @@ static int mrp_gate_decision(int cur_ok, int reticle_ok, const char *gate_reason
 static int mrp_build_reticle(const MotorT3 *m, const MotorT3Pose *p,
                              const uint8_t *rgba, int w, int h,
                              const float joints_px[MOTOR_T3_NJOINTS][2],
-                             MotorReticula *r) {
+                             MotorReticula *r, const MotorRegistroReticula *reg) {
     memset(r, 0, sizeof(*r));
-    return motor_reticula_build(r, rgba, w, h, joints_px, m, p);
+    return motor_reticula_build(r, rgba, w, h, joints_px, m, p, reg);
 }
 
 static int mrp_cmp_float(const void *a, const void *b) {
@@ -380,7 +380,8 @@ static int mrp_extract_corr(const MotorT3 *m, const MotorT3Pose *pose,
 int motor_refina_pose_reticula(const MotorT3 *m, MotorT3Pose *pose,
                                const uint8_t *rgba, int w, int h,
                                const float joints_px[MOTOR_T3_NJOINTS][2],
-                               int rounds, MotorRefinaPoseResultado *out) {
+                               int rounds, MotorRefinaPoseResultado *out,
+                               const MotorRegistroReticula *reg) {
     if (!m || !pose || !pose->bone_mats || !rgba || !joints_px || !out ||
         w <= 8 || h <= 8) return 0;
     memset(out, 0, sizeof(*out));
@@ -418,7 +419,7 @@ int motor_refina_pose_reticula(const MotorT3 *m, MotorT3Pose *pose,
     }
     mrp_pose_copy_into(&best_pose, &cur, m->n_bones);
 
-    if (!mrp_build_reticle(m, &cur, rgba, w, h, joints_px, &r)) {
+    if (!mrp_build_reticle(m, &cur, rgba, w, h, joints_px, &r, reg)) {
         snprintf(out->reason, sizeof(out->reason), "reticula_inicial_fallida");
         goto done;
     }
@@ -446,7 +447,7 @@ int motor_refina_pose_reticula(const MotorT3 *m, MotorT3Pose *pose,
         if (round > 0) {
             motor_reticula_free(&r);
             memset(&r, 0, sizeof(r));
-            if (!mrp_build_reticle(m, &cur, rgba, w, h, joints_px, &r)) {
+            if (!mrp_build_reticle(m, &cur, rgba, w, h, joints_px, &r, reg)) {
                 snprintf(out->reason, sizeof(out->reason), "reticula_ronda_fallida");
                 break;
             }
@@ -514,7 +515,7 @@ int motor_refina_pose_reticula(const MotorT3 *m, MotorT3Pose *pose,
     mrp_pose_copy_into(&cur, &best_pose, m->n_bones);
     motor_reticula_free(&r);
     memset(&r, 0, sizeof(r));
-    if (!mrp_build_reticle(m, &cur, rgba, w, h, joints_px, &r)) {
+    if (!mrp_build_reticle(m, &cur, rgba, w, h, joints_px, &r, reg)) {
         snprintf(out->reason, sizeof(out->reason), "reticula_final_fallida");
         goto done;
     }
@@ -673,7 +674,7 @@ int motor_refina_pose_autotest(const char *model_path) {
     }
     MotorRefinaPoseResultado rr;
     int ran = motor_refina_pose_reticula(&m, &p, rgba, W, H, joints,
-                                         MRP_AUTOTEST_ROUNDS, &rr);
+                                         MRP_AUTOTEST_ROUNDS, &rr, NULL);
     printf("MOTOR_REFINA_POSE before_iou=%.4f best_iou=%.4f after_iou=%.4f "
            "before_cov=%.4f after_cov=%.4f before_rms=%.3f after_rms=%.3f "
            "before_ok=%d after_ok=%d kept=%d rounds=%d corr=%d occ=%d "

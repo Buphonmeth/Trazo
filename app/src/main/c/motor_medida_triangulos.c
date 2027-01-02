@@ -1566,7 +1566,7 @@ int motor_medida_triangulos_autotest(const char *model_path) {
     for (int j = 0; j < MOTOR_T3_NJOINTS; ++j)
         motor_t3_pose_project(&pose, pose.joints[j][0], pose.joints[j][1], pose.joints[j][2],
                               &joints[j][0], &joints[j][1]);
-    if (!motor_reticula_build(&r, img, w, h, joints, &m, &pose)) {
+    if (!motor_reticula_build(&r, img, w, h, joints, &m, &pose, NULL)) {
         printf("MOTOR_MEDIDA_TRIANGULOS_RETICULA_FAIL\n");
         goto done;
     }
