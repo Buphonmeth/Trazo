@@ -12,6 +12,7 @@
 
 #include "char.h"
 #include "platform.h"
+#include "trazo_auto_landmarks.h"
 
 #define PI 3.14159265f
 
@@ -219,6 +220,64 @@ typedef struct {
     int right;
 } RowSpan;
 
+/* Cierre binario separable (dilatar y erosionar con radio r). Une huecos
+ * pequeños de la máscara por líneas/sombras de ropa sin cerrar la separación
+ * entre piernas, que suele ser mucho mayor que 2r. */
+static void mask_morph_h(const uint8_t *src, uint8_t *dst, int w, int h,
+                         int r, int dilate) {
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            int xa = x - r < 0 ? 0 : x - r;
+            int xb = x + r >= w ? w - 1 : x + r;
+            uint8_t v = dilate ? 0 : 255;
+            for (int xx = xa; xx <= xb; ++xx) {
+                uint8_t s = src[(size_t)y * (size_t)w + (size_t)xx] ? 255 : 0;
+                if (dilate) {
+                    if (s) { v = 255; break; }
+                } else if (!s) {
+                    v = 0;
+                    break;
+                }
+            }
+            dst[(size_t)y * (size_t)w + (size_t)x] = v;
+        }
+    }
+}
+
+static void mask_morph_v(const uint8_t *src, uint8_t *dst, int w, int h,
+                         int r, int dilate) {
+    for (int y = 0; y < h; ++y) {
+        int ya = y - r < 0 ? 0 : y - r;
+        int yb = y + r >= h ? h - 1 : y + r;
+        for (int x = 0; x < w; ++x) {
+            uint8_t v = dilate ? 0 : 255;
+            for (int yy = ya; yy <= yb; ++yy) {
+                uint8_t s = src[(size_t)yy * (size_t)w + (size_t)x] ? 255 : 0;
+                if (dilate) {
+                    if (s) { v = 255; break; }
+                } else if (!s) {
+                    v = 0;
+                    break;
+                }
+            }
+            dst[(size_t)y * (size_t)w + (size_t)x] = v;
+        }
+    }
+}
+
+static void mask_close_binary(uint8_t *mask, int w, int h, int r) {
+    size_t n = (size_t)w * (size_t)h;
+    uint8_t *a = (uint8_t *)malloc(n);
+    uint8_t *b = (uint8_t *)malloc(n);
+    if (!a || !b) { free(a); free(b); return; }
+    mask_morph_h(mask, a, w, h, r, 1);
+    mask_morph_v(a, b, w, h, r, 1);
+    mask_morph_h(b, a, w, h, r, 0);
+    mask_morph_v(a, mask, w, h, r, 0);
+    free(a);
+    free(b);
+}
+
 /**
  * @brief Coloca el esqueleto solo, a partir de la silueta de cualquier foto.
  *
@@ -235,6 +294,79 @@ bool photo_auto_joints(PhotoRef *p) {
     }
     const Image *img = &p->img;
     int H = img->h, W = img->w;
+    /* Primera vía: detector geométrico del usuario sobre una máscara binaria
+     * construida con el mismo estimador de fondo por filas que ya usa la app.
+     * El detector usa L=+X de pantalla; PhotoRef/T3 usan L=-X, así que se
+     * intercambian los pares L/R al copiar. Si falla, se conserva la
+     * heurística de filas de abajo. */
+    {
+        size_t np = (size_t)W * (size_t)H;
+        uint8_t *amask = (uint8_t *)malloc(np);
+        if (amask) {
+            for (int y = 0; y < H; ++y) {
+                uint32_t bg = row_background(img, y);
+                const uint8_t *row = img->rgba + (size_t)y * (size_t)W * 4;
+                for (int x = 0; x < W; ++x) {
+                    uint32_t c = ((uint32_t)row[x * 4] << 24) |
+                                 ((uint32_t)row[x * 4 + 1] << 16) |
+                                 ((uint32_t)row[x * 4 + 2] << 8) | 0xFFu;
+                    amask[(size_t)y * (size_t)W + (size_t)x] =
+                        (color_distance(c, bg) > 30 * 30) ? 255 : 0;
+                }
+            }
+            mask_close_binary(amask, W, H, 2);
+            float det_pts[MOTOR_T3_NJOINTS * 2];
+            TrazoAutoLandmarksInfo dinfo;
+            if (trazo_auto_detect_landmarks(amask, W, H, det_pts, &dinfo)) {
+                static const int lr_map[MOTOR_T3_NJOINTS] = {
+                    0, 1, 2, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13
+                };
+                int valid = 1;
+                for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
+                    float dx = det_pts[lr_map[j] * 2 + 0];
+                    float dy = det_pts[lr_map[j] * 2 + 1];
+                    if (!(dx >= 0.0f && dx < (float)W &&
+                          dy >= 0.0f && dy < (float)H)) { valid = 0; break; }
+                }
+                if (valid) {
+                    /* Puerta de coherencia: evita que una máscara mala deje
+                     * puntos "dentro de imagen" pero anatómicamente absurdo
+                     * (p. ej. cuello sobre un brazo). Si no es coherente, se
+                     * usa la heurística de filas de siempre. */
+                    float y_head = det_pts[0 * 2 + 1];
+                    float y_chin = det_pts[1 * 2 + 1];
+                    float y_neck = det_pts[2 * 2 + 1];
+                    float y_sh = det_pts[3 * 2 + 1];
+                    float y_hip = det_pts[9 * 2 + 1];
+                    float y_knee = det_pts[11 * 2 + 1];
+                    float y_ankle = det_pts[13 * 2 + 1];
+                    float sh_cx = 0.5f * (det_pts[3 * 2 + 0] + det_pts[4 * 2 + 0]);
+                    float hip_cx = 0.5f * (det_pts[9 * 2 + 0] + det_pts[10 * 2 + 0]);
+                    if (y_head >= y_chin || y_chin > y_neck ||
+                        y_neck > y_sh || y_sh >= y_hip ||
+                        y_hip >= y_knee || y_knee > y_ankle)
+                        valid = 0;
+                    if (fabsf(det_pts[2 * 2 + 0] - det_pts[0 * 2 + 0]) >
+                        0.18f * (float)W)
+                        valid = 0;
+                    if (fabsf(det_pts[2 * 2 + 0] - sh_cx) > 0.25f * (float)W)
+                        valid = 0;
+                    if (fabsf(hip_cx - sh_cx) > 0.35f * (float)W)
+                        valid = 0;
+                }
+                if (valid) {
+                    for (int j = 0; j < MOTOR_T3_NJOINTS; ++j) {
+                        p->joint[j][0] = det_pts[lr_map[j] * 2 + 0] / (float)W;
+                        p->joint[j][1] = det_pts[lr_map[j] * 2 + 1] / (float)H;
+                    }
+                    p->drag = -1;
+                    free(amask);
+                    return true;
+                }
+            }
+            free(amask);
+        }
+    }
     RowSpan *rs = (RowSpan *)calloc((size_t)H, sizeof(RowSpan));
     if (!rs) return false;
     int top = -1, bottom = -1;

@@ -811,9 +811,13 @@ static int photo_choose(App *a) {
         app_toast(a, "No se pudo leer la imagen");
         return 0;
     }
+    int auto_ok = (a->ref.frame == PHOTO_FRAME_FULL) ? photo_auto_joints(&a->ref) : 0;
+    if (auto_ok) photo_analyze(&a->ref);
     photo_reset_analysis();
     a->scroll = 0;
-    app_toast(a, "Foto cargada; ajusta los puntos y sigue los pasos");
+    app_toast(a, auto_ok
+                     ? "Foto cargada; 15 puntos colocados automáticamente; revísalos y sigue los pasos"
+                     : "Foto cargada; ajusta los puntos y sigue los pasos");
     return 1;
 }
 
@@ -2632,6 +2636,17 @@ static void photo_panel_flow(App *a, UiRect c) {
                 photo_analyze(p);
                 photo_reset_analysis();
                 app_toast(a, "Esqueleto restablecido; pulsa «Medir esta foto»");
+            }
+            y += 44;
+            if (ui_button(u, ui_rect(x, y, w, 36), UI_ID,
+                          "Auto-detectar los 15 puntos", BTN_SOFT)) {
+                if (photo_auto_joints(p)) {
+                    photo_analyze(p);
+                    photo_reset_analysis();
+                    app_toast(a, "15 puntos colocados automáticamente; revísalos y pulsa «Medir esta foto»");
+                } else {
+                    app_toast(a, "No se pudo detectar la silueta; coloca los puntos a mano");
+                }
             }
             y += 44;
             if (ui_button(u, ui_rect(x, y, w, 36), UI_ID,
