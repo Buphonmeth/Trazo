@@ -79,6 +79,7 @@
 #include "motor_refina_pose.h"
 #include "motor_registro_reticula.h"
 #include "motor_blender_sync.h"
+#include "trazo_relieve_anatomico.h"
 
 #define PHOTO_REF_DIR                                                         \
     "C:\\Users\\Jesus\\Documents\\deepseek-harness\\default-workspace\\"     \
@@ -652,6 +653,81 @@ static const float *photo_preview_overlay_keys(void) {
     return g_preview_ready ? g_preview_keys : NULL;
 }
 
+/* Extrae el relieve local de la foto sobre los vértices visibles y deja los
+ * dos binarios que consume tools/trazo_relieve_bridge.dll:
+ *   build/trazo_relieve_foto_deltas.bin  float deltas[n_kept*3]
+ *   build/trazo_relieve_foto_kept.bin    uint32 n_kept + int32 índices originales
+ * No modifica g_motor.key_values ni la malla; el relieve llega a Blender como
+ * Shape Key trazo_relieve_foto mediante el wrapper/DLL. */
+static int photo_relieve_export_bin(void) {
+    if (!g_motor_ready || !g_rc_img_ready || !g_pose_rc_valid || !g_rc_img ||
+        g_motor.n_kept == 0 || g_motor.n_verts == 0 || !g_motor.body_index) return 0;
+    size_t nb = (size_t)g_motor.n_kept;
+    float *deltas = (float *)calloc(nb * 3, sizeof(float));
+    int32_t *kept_idx = (int32_t *)malloc(nb * sizeof(int32_t));
+    if (!deltas || !kept_idx) { free(deltas); free(kept_idx); return 0; }
+    for (size_t i = 0; i < nb; ++i) kept_idx[i] = -1;
+    int ok = trazo_extraer_relieve_malla(&g_motor, &g_pose_rc,
+                                         g_registro_reticula_ready ? &g_registro_reticula : NULL,
+                                         photo_preview_overlay_keys(),
+                                         g_rc_img, g_rc_w, g_rc_h, g_rc_w * 4,
+                                         g_reticula.mask, 0.0045f, deltas);
+    if (ok) {
+        for (uint32_t u = 0; u < g_motor.n_verts; ++u) {
+            int32_t k = g_motor.body_index[u];
+            if (k >= 0 && (uint32_t)k < g_motor.n_kept) kept_idx[k] = (int32_t)u;
+        }
+        for (size_t i = 0; i < nb; ++i) if (kept_idx[i] < 0) { ok = 0; break; }
+    }
+    if (ok) {
+        char dir[1024], path[1200];
+        snprintf(dir, sizeof(dir), "%s\\..\\build", plat_exe_dir());
+        snprintf(path, sizeof(path), "%s\\trazo_relieve_foto_deltas.bin", dir);
+        FILE *f = fopen(path, "wb");
+        if (!f) ok = 0;
+        else {
+            if (fwrite(deltas, sizeof(float), nb * 3, f) != nb * 3) ok = 0;
+            fclose(f);
+        }
+        if (ok) {
+            snprintf(path, sizeof(path), "%s\\trazo_relieve_foto_kept.bin", dir);
+            f = fopen(path, "wb");
+            if (!f) ok = 0;
+            else {
+                uint32_t nk = (uint32_t)nb;
+                if (fwrite(&nk, sizeof(uint32_t), 1, f) != 1 ||
+                    fwrite(kept_idx, sizeof(int32_t), nb, f) != nb) ok = 0;
+                fclose(f);
+            }
+        }
+        if (ok) {
+            long nz = 0;
+            for (size_t i = 0; i < nb; ++i)
+                if (fabsf(deltas[i * 3]) + fabsf(deltas[i * 3 + 1]) +
+                    fabsf(deltas[i * 3 + 2]) > 1e-9f) nz++;
+            snprintf(path, sizeof(path), "%s\\trazo_relieve_foto_meta.json", dir);
+            f = fopen(path, "wb");
+            if (f) {
+                fprintf(f, "{\n  \"schema\": \"trazo.relieve_foto/1\",\n"
+                           "  \"n_kept\": %zu, \"n_verts\": %u, \"n_deltas_nonzero\": %ld,\n"
+                           "  \"max_depth_m\": %.6f, \"ring_px\": %.3f, \"gain\": %.3f,\n"
+                           "  \"pose_rms_px\": %.6f, \"pose_quality\": %.6f, "
+                           "\"reticle_mask_iou\": %.6f,\n"
+                           "  \"note\": \"Relieve local por contraste de luminancia; "
+                           "no sustituye textura UV, R7 ni las puertas de medicion.\"\n}\n",
+                        nb, (unsigned)g_motor.n_verts, nz, 0.0045,
+                        (double)TRAZO_RELIEVE_RING_PX, (double)TRAZO_RELIEVE_GAIN,
+                        (double)g_pose_rc.rms_px, (double)g_pose_rc.quality,
+                        (double)g_reticula.mask_iou);
+                fclose(f);
+            }
+        }
+    }
+    free(deltas);
+    free(kept_idx);
+    return ok;
+}
+
 static void silueta_clear_proposal(void) {
     motor_ajuste_silueta_free(&g_silueta);
     g_silueta_ready = 0;
@@ -1102,6 +1178,7 @@ static int motor_reticula_app(App *a) {
                                               (int)sizeof(g_rc_quality_reason));
     g_pose_rc = pwork;
     g_pose_rc_valid = 1;
+    (void)photo_relieve_export_bin();
     char dir[1024];
     snprintf(dir, sizeof(dir), "%s\\..\\docs\\references\\motor_proporciones\\t3_rgb_v2\\reticula_c_R1", plat_exe_dir());
     (void)motor_reticula_write(&g_reticula, dir);

@@ -55,11 +55,20 @@ def _fnv_names(key_blocks):
     return h
 
 
+def _sync_key_blocks(kbs):
+    """Las claves trazo_relieve_* viven solo en Blender y no se sincronizan con
+    el bin C de 92 claves; se excluyen para conservar el names_hash."""
+    return [kb for kb in kbs if not kb.name.startswith("trazo_relieve_")]
+
+
 def _clamp_local(kbs):
     """Vector actual con Basis=0, valores finitos y recorte [-3,3]."""
     n = len(kbs)
-    curr = [0.0] * n
-    kbs.foreach_get("value", curr)
+    if hasattr(kbs, "foreach_get"):
+        curr = [0.0] * n
+        kbs.foreach_get("value", curr)
+    else:
+        curr = [kb.value for kb in kbs]
     curr[0] = 0.0
     for i in range(n):
         v = curr[i]
@@ -97,7 +106,7 @@ def poll_once():
         obj = bpy.data.objects.get(OBJ_NAME)
         if obj is None or obj.type != "MESH" or obj.data.shape_keys is None:
             return False
-        kbs = obj.data.shape_keys.key_blocks
+        kbs = _sync_key_blocks(obj.data.shape_keys.key_blocks)
         n_keys = len(kbs)
         if n_keys < 1 or n_keys > MAX_KEYS:
             return False

@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.5 (sincronización bidireccional C↔Blender; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.6 (relieve foto 2D→vértices y Shape Key; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender. Nota 1.6: relieve foto→vértices; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -28,6 +28,7 @@
 - Medida por triángulo, inferencia de morphs y resultado de `apply_validate` (aplicado, rollback o abstención).
 - Propuesta JSON/CSV con `mask_iou_vis`, `occluded_side`, `inferred_by_symmetry` y `sym_delta_max`, y, si se aplica, candidato derivado con rig/UV/morphs y bin/manifiesto/registro coherentes.
 - Canal bidireccional en `Local\TrazoBlenderSync`: la app publica la vista previa (`origin=1`); el add-on la lee y publica cambios locales de shape keys (`origin=2`). C aplica los cambios de Blender solo a `g_preview_keys`, sin tocar `g_motor.key_values` ni la retícula observada hasta promover.
+- Relieve foto→vértices: la app exporta `build/trazo_relieve_foto_deltas.bin`, `build/trazo_relieve_foto_kept.bin` y `build/trazo_relieve_foto_meta.json`; `trazo_relieve_bridge.dll` + wrapper crean/actualizan el Shape Key `trazo_relieve_foto` (0..1) en Blender.
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -98,6 +99,14 @@
 - App recompilada: `EDE3DEF1…`; add-on `trazo_blender_sync.py` v1.2.0 SHA `40AA36CA…`, copia idéntica instalada en Blender 5.3.
 - Estado: T3 **NO APROBADO**, `measurement_fit=false`, R7 0/368233. Sin cambios en modelo, manifiesto, registro ni candidato.
 
+## 4.d Nota de versión 1.6 — relieve foto 2D→vértices y Shape Key (2027-01-02)
+
+- Por instrucción del usuario se integró el pipeline de relieve local: la app alinea la pose T3 con la foto, muestrea contraste de luminancia (anillo de 14 px, ganancia 6) solo en vértices visibles y dentro de la máscara observada, suaviza en malla y escribe deltas normales acotados a ±4,5 mm. Exporta `build/trazo_relieve_foto_deltas.bin`, `build/trazo_relieve_foto_kept.bin` y `build/trazo_relieve_foto_meta.json`.
+- `tools/trazo_relieve_bridge.c` (DLL `build/trazo_relieve_bridge.dll`) aplica los deltas sobre el buffer de coordenadas; `tools/trazo_relieve_wrapper.py` crea/actualiza en Blender el Shape Key `trazo_relieve_foto` (valor 0..1), sin abrir archivos ni recorrer vértices en Python.
+- **Aislamiento:** no modifica `g_motor.key_values`, la malla base, UV, R7 ni los umbrales. El add-on de sync excluye de su hash las claves `trazo_relieve_*` para conservar las 92 claves sincronizadas.
+- Prueba de la foto de prueba: 13.380 kept / 19.158 vértices, 10.441 deltas no nulos, máximo 4,497 mm; DLL y wrapper pasan; la app compila y el selftest de 54 fotogramas pasa.
+- App recompilada: `5D211EF5…`. **R7 sigue 0/368233**: el relieve no sustituye la aplicación/verificación de las 368.233 marcas; T3 NO APROBADO y `measurement_fit=false`.
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -108,7 +117,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto) y 1.5 (sincronización bidireccional C↔Blender) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto), 1.5 (sincronización bidireccional C↔Blender) y 1.6 (relieve foto 2D→vértices y Shape Key) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
