@@ -57,6 +57,12 @@ MotorBlenderSyncBlock *motor_blender_sync_block(MotorBlenderSyncMap *map);
 /** Publica las claves actuales del modelo con seqlock y memcpy. */
 void motor_blender_sync_write(MotorBlenderSyncBlock *block, const MotorT3 *m, uint8_t origin);
 
+/** Publica un vector alternativo de n_keys floats (p. ej. la vista previa de
+ *  sliders) usando los nombres/orden del modelo. Si values es NULL usa
+ *  m->key_values. */
+void motor_blender_sync_write_values(MotorBlenderSyncBlock *block, const MotorT3 *m,
+                                     const float *values, uint8_t origin);
+
 /** Lee una instantanea estable; devuelve 1 si magic/seq/hash son validos. */
 int motor_blender_sync_read(const MotorBlenderSyncBlock *block, uint64_t expected_hash,
                             float *out_keys, uint32_t n_keys, uint8_t *out_origin,

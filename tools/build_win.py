@@ -29,6 +29,7 @@ CORE_FILES = [
     "photo.c", "motor_t3.c", "motor_reticula.c", "motor_medida_triangulos.c",
     "motor_inferencia_morfos.c", "motor_pose_bench.c", "motor_refina_pose.c",
     "motor_ajuste_silueta.c", "motor_registro_reticula.c",
+    "motor_blender_sync.c",
 ]
 GUI_FILES = [
     "main_win32.c", "app.c", "ui.c", "font.c", "gfx_soft.c",

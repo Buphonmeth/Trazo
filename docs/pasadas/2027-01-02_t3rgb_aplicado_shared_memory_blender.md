@@ -108,3 +108,7 @@ Archivos: `app/src/main/c/motor_blender_sync.h` y `.c`.
 - Capa PRODUCTO: puente C de memoria compartida para publicar las shape keys T3; aplicación del vector validado a un candidato y exportación del modelo de medición, con registro actualizado y respaldo.
 - Activo reutilizable: `motor_blender_sync` (C), publicador C, lector Blender, actualizador de registro y candidato `B299A498…`.
 - ¿Se abandonó alguna parte necesaria del flujo? No. Quedan pendientes: reanotación completa del registro, integración del publicador en la GUI si se quiere control en vivo, y la validación de base (R1–R6/R7/measurement_fit).
+
+## Nota posterior (misma fecha)
+
+Se cableó la app C (`screens_photo.c`) para publicar la vista previa/sliders en `Local\TrazoBlenderSync` y se añadió el add-on `tools/trazo_blender_sync.py` con `bpy.app.timers` a 0,016 s y lectura por `mmap`. App nueva `BD526709…` (respaldo `302D4C3B…`); selftest y `test_core` en C pasan. El detalle y la prueba del canal están en `docs/pasadas/2027-01-02_t3rgb_sync_vivo_blender.md`. El lector de una ejecución (`tools/blender_sync_apply.py`) se conserva; el add-on es el que queda para la sincronización en vivo.

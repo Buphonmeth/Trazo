@@ -78,6 +78,7 @@
 #include "motor_ajuste_silueta.h"
 #include "motor_refina_pose.h"
 #include "motor_registro_reticula.h"
+#include "motor_blender_sync.h"
 
 #define PHOTO_REF_DIR                                                         \
     "C:\\Users\\Jesus\\Documents\\deepseek-harness\\default-workspace\\"     \
@@ -468,6 +469,10 @@ static void draw_skeleton(App *a, UiRect art, float ox, float oy, float dw, floa
 #define POSE_MAX_T 20000
 static MotorT3 g_motor;
 static int g_motor_ready = 0;
+/* Bloque compartido Local\\TrazoBlenderSync: la vista previa (o el modelo
+ * oficial) se publica aqui para que Blender la lea por mmap. El mapeo queda
+ * abierto mientras viva la app. */
+static MotorBlenderSyncMap g_blender_sync;
 /* Registro v3 persistente para alimentar el filtro de vistas de la retícula. */
 static MotorRegistroReticula g_registro_reticula;
 static int g_registro_reticula_ready = 0;
@@ -549,6 +554,18 @@ static int g_preview_page = 0;
 static char g_preview_msg[192] = "";
 static int g_preview_msg_kind = 0;
 
+/* Publica el vector que ve Blender en Local\\TrazoBlenderSync. Si el mapeo no
+ * existe se crea una vez; si falla, la app sigue funcionando sin Blender. */
+static void photo_blender_sync_publish(const float *values) {
+    if (!g_motor_ready || !g_motor.key_names || !values || g_motor.n_keys == 0) return;
+    if (!g_blender_sync.view) {
+        if (!motor_blender_sync_open(&g_blender_sync, MOTOR_BLENDER_SYNC_NAME)) return;
+    }
+    MotorBlenderSyncBlock *block = motor_blender_sync_block(&g_blender_sync);
+    if (!block) return;
+    motor_blender_sync_write_values(block, &g_motor, values, MOTOR_BLENDER_SYNC_ORIGIN_APP);
+}
+
 static const char *photo_preview_key_name(uint32_t i) {
     if (!g_motor.key_names || i >= g_motor.n_keys) return "";
     return (const char *)g_motor.key_names[i];
@@ -601,6 +618,7 @@ static int photo_preview_sync_from_motor(void) {
     g_preview_page = 0;
     g_preview_msg[0] = '\0';
     g_preview_msg_kind = 0;
+    photo_blender_sync_publish(g_preview_keys);
     return 1;
 }
 
@@ -609,6 +627,7 @@ static void photo_preview_restore_undo(void) {
     uint32_t n = g_motor.n_keys < PHOTO_MAX_PREVIEW_KEYS ? g_motor.n_keys : PHOTO_MAX_PREVIEW_KEYS;
     memcpy(g_preview_keys, g_preview_undo, (size_t)n * sizeof(float));
     g_preview_dirty = 0;
+    photo_blender_sync_publish(g_preview_keys);
     snprintf(g_preview_msg, sizeof(g_preview_msg), "Vista previa restaurada al valor del modelo oficial");
     g_preview_msg_kind = 1;
 }
@@ -2176,6 +2195,7 @@ static void photo_preview_panel(App *a, float x, float *yp, float w) {
         if (wg_slider(u, ui_rect(x, y, w, 36), 24000 + (int)k, label,
                       &g_preview_keys[k], lo, hi, "%.3f", 0.001f)) {
             g_preview_dirty = 1;
+            photo_blender_sync_publish(g_preview_keys);
             snprintf(g_preview_msg, sizeof(g_preview_msg),
                      "Vista previa local: %s = %.3f", kname, (double)g_preview_keys[k]);
             g_preview_msg_kind = 2;

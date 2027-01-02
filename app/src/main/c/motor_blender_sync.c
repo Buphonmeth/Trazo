@@ -76,7 +76,12 @@ MotorBlenderSyncBlock *motor_blender_sync_block(MotorBlenderSyncMap *map) {
 #endif
 
 void motor_blender_sync_write(MotorBlenderSyncBlock *block, const MotorT3 *m, uint8_t origin) {
-    if (!block || !m || !m->key_values || !m->key_names) return;
+    motor_blender_sync_write_values(block, m, m ? m->key_values : NULL, origin);
+}
+
+void motor_blender_sync_write_values(MotorBlenderSyncBlock *block, const MotorT3 *m,
+                                     const float *values, uint8_t origin) {
+    if (!block || !m || !values || !m->key_names) return;
     if (m->n_keys == 0 || m->n_keys > MOTOR_BLENDER_SYNC_MAX_KEYS) return;
     uint32_t seq = block->seq;
     if (block->magic != MOTOR_BLENDER_SYNC_MAGIC || (seq & 1u)) seq = 0;
@@ -88,7 +93,7 @@ void motor_blender_sync_write(MotorBlenderSyncBlock *block, const MotorT3 *m, ui
     block->origin = origin;
     memset(block->reserved, 0, sizeof(block->reserved));
     block->names_hash = motor_blender_sync_names_hash(m);
-    memcpy(block->keys, m->key_values, (size_t)m->n_keys * sizeof(float));
+    memcpy(block->keys, values, (size_t)m->n_keys * sizeof(float));
     if (m->n_keys < MOTOR_BLENDER_SYNC_MAX_KEYS) {
         memset(block->keys + m->n_keys, 0,
                (MOTOR_BLENDER_SYNC_MAX_KEYS - m->n_keys) * sizeof(float));
