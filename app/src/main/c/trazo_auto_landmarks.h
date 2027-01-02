@@ -94,6 +94,417 @@ typedef struct {
     int width;
 } TrazoRowRun;
 
+/* -------------------------------------------------------------------------
+ * Rastreo de brazos levantados o doblados por cresta interior (DT) y
+ * máxima curvatura geodésica (sin IA, C puro).
+ * ------------------------------------------------------------------------- */
+
+static inline int trazo_arm_dt1d(const float *f, float *d, int n) {
+    if (!f || !d || n <= 0) return 0;
+    int *v = (int *)malloc((size_t)n * sizeof(int));
+    float *z = (float *)malloc((size_t)(n + 1) * sizeof(float));
+    if (!v || !z) { free(v); free(z); return 0; }
+    int k = 0;
+    v[0] = 0; z[0] = -1e20f; z[1] = 1e20f;
+    for (int q = 1; q < n; ++q) {
+        float s = ((f[q] + (float)(q * q)) -
+                   (f[v[k]] + (float)(v[k] * v[k]))) /
+                  (float)(2 * q - 2 * v[k]);
+        while (s <= z[k]) {
+            k--;
+            s = ((f[q] + (float)(q * q)) -
+                 (f[v[k]] + (float)(v[k] * v[k]))) /
+                (float)(2 * q - 2 * v[k]);
+        }
+        k++; v[k] = q; z[k] = s; z[k + 1] = 1e20f;
+    }
+    k = 0;
+    for (int q = 0; q < n; ++q) {
+        while (z[k + 1] < (float)q) k++;
+        float dx = (float)(q - v[k]);
+        d[q] = dx * dx + f[v[k]];
+    }
+    free(v);
+    free(z);
+    return 1;
+}
+
+/* Rastrea un brazo (side = +1 para L/+X, side = -1 para R/-X) sobre la
+ * máscara limpia. El recorrido es geodésico sobre los píxeles interiores;
+ * la cresta medial se favorece con un coste que crece al acercarse al borde. */
+static inline int trazo_track_single_arm_medial(
+    const uint8_t *clean, int w, int h,
+    float sh_x, float sh_y,
+    float axis_cx,
+    int y_neck, int y_crotch, int body_H,
+    int side, /* +1 = L (+X), -1 = R (-X) */
+    float *out_elbow_x, float *out_elbow_y,
+    float *out_wrist_x, float *out_wrist_y
+) {
+    /* Incluye la zona por encima del cuello para poder seguir brazos
+     * levantados por encima de la cabeza; el eje central de cabeza/torso se
+     * excluye por fila más abajo. */
+    int y0 = 0;
+    (void)y_neck;
+    int y1 = y_crotch < h ? y_crotch : (h - 1);
+    int sub_h = y1 - y0 + 1;
+    if (sub_h < 20 || body_H < 40 || !clean) return 0;
+
+    size_t sub_n = (size_t)w * (size_t)sub_h;
+    float *dt = (float *)malloc(sub_n * sizeof(float));
+    int max_dim = w > sub_h ? w : sub_h;
+    float *cin  = (float *)malloc((size_t)max_dim * sizeof(float));
+    float *cout = (float *)malloc((size_t)max_dim * sizeof(float));
+    if (!dt || !cin || !cout) {
+        free(dt); free(cin); free(cout);
+        return 0;
+    }
+
+    /* 1. Distancia al borde exterior (0 fuera de la silueta). */
+    const float INF = 1e10f;
+    for (int y = 0; y < sub_h; ++y) {
+        const uint8_t *row = clean + (size_t)(y + y0) * (size_t)w;
+        for (int x = 0; x < w; ++x)
+            dt[(size_t)y * (size_t)w + (size_t)x] = (row[x] > 0) ? INF : 0.0f;
+    }
+    for (int x = 0; x < w; ++x) {
+        for (int y = 0; y < sub_h; ++y)
+            cin[y] = dt[(size_t)y * (size_t)w + (size_t)x];
+        if (!trazo_arm_dt1d(cin, cout, sub_h)) {
+            free(dt); free(cin); free(cout);
+            return 0;
+        }
+        for (int y = 0; y < sub_h; ++y)
+            dt[(size_t)y * (size_t)w + (size_t)x] = cout[y];
+    }
+    for (int y = 0; y < sub_h; ++y) {
+        if (!trazo_arm_dt1d(&dt[(size_t)y * (size_t)w], cout, w)) {
+            free(dt); free(cin); free(cout);
+            return 0;
+        }
+        for (int x = 0; x < w; ++x) {
+            float v = cout[x] > 0.0f ? sqrtf(cout[x]) : 0.0f;
+            dt[(size_t)y * (size_t)w + (size_t)x] = v;
+        }
+    }
+
+    /* 2. Dijkstra sobre la cresta interior partiendo del hombro. */
+    float   *dist   = (float *)malloc(sub_n * sizeof(float));
+    int32_t *parent = (int32_t *)malloc(sub_n * sizeof(int32_t));
+    float   *geo    = (float *)calloc(sub_n, sizeof(float));
+    float   *nclen  = (float *)calloc(sub_n, sizeof(float));
+    uint8_t *vis    = (uint8_t *)calloc(sub_n, 1);
+    uint8_t *central = (uint8_t *)calloc(sub_n, 1);
+    int32_t *heap   = (int32_t *)malloc(sub_n * sizeof(int32_t));
+    int32_t *hpos   = (int32_t *)malloc(sub_n * sizeof(int32_t));
+    if (!dist || !parent || !geo || !nclen || !vis || !central || !heap || !hpos) {
+        free(dt); free(cin); free(cout);
+        free(dist); free(parent); free(geo); free(nclen); free(vis); free(central);
+        free(heap); free(hpos);
+        return 0;
+    }
+
+    /* Marca, fila a fila, el bloque que contiene el eje del torso. Los brazos
+     * son las ramas laterales separadas de ese bloque; no se permite recorrer
+     * el torso salvo en una banda estrecha alrededor del hombro, donde el
+     * brazo nace unido a la silueta. */
+    float core_half = 0.10f * (float)body_H;
+    for (int yy = 0; yy < sub_h; ++yy) {
+        const uint8_t *row = clean + (size_t)(yy + y0) * (size_t)w;
+        int best_l = -1, best_r = -1;
+        float best_d = 1e30f;
+        int x = 0;
+        while (x < w) {
+            while (x < w && row[x] == 0) x++;
+            if (x >= w) break;
+            int x0 = x;
+            while (x < w && row[x] != 0) x++;
+            int x1 = x - 1;
+            if (x1 - x0 + 1 < 2) continue;
+            float d = 0.0f;
+            if (axis_cx < (float)x0) d = (float)x0 - axis_cx;
+            else if (axis_cx > (float)x1) d = axis_cx - (float)x1;
+            if (d < best_d) {
+                best_d = d;
+                best_l = x0;
+                best_r = x1;
+                if (d == 0.0f) break;
+            }
+        }
+        if (best_l >= 0) {
+            int ml = best_l, mr = best_r;
+            int ca = (int)floorf(axis_cx - core_half);
+            int cb = (int)ceilf(axis_cx + core_half);
+            if (ca > ml) ml = ca;
+            if (cb < mr) mr = cb;
+            if (ml <= mr)
+                memset(&central[(size_t)yy * (size_t)w + (size_t)ml], 1,
+                       (size_t)(mr - ml + 1));
+        }
+    }
+
+    int grace0 = (int)floorf(sh_y - 0.08f * (float)body_H);
+    int grace1 = (int)ceilf(sh_y + 0.15f * (float)body_H);
+
+    for (size_t i = 0; i < sub_n; ++i) {
+        dist[i] = 1e20f;
+        parent[i] = -1;
+        hpos[i] = -1;
+    }
+
+    /* El punto de siembra se desplaza hacia el brazo para no arrancar en el eje
+     * del torso; se elige el píxel con mayor grosor interior en un radio de 5. */
+    int sx = (int)roundf(sh_x + (float)side * 0.15f * core_half);
+    int sy = (int)roundf(sh_y) - y0;
+    if (sx < 1) sx = 1;
+    if (sx >= w - 1) sx = w - 2;
+    if (sy < 1) sy = 1;
+    if (sy >= sub_h - 1) sy = sub_h - 2;
+
+    /* El detector de hombros puede situar J03/J04 dentro del brazo cuando
+     * éste está extendido (T) porque el bloque de hombros incluye los brazos.
+     * Si el hombro está en el mismo bloque que el eje del torso y demasiado
+     * lejos de él, se retrocede la siembra al borde de la banda central. */
+    int sh_merged = 0;
+    int y_sh_row = (int)roundf(sh_y);
+    if (y_sh_row >= 0 && y_sh_row < h) {
+        const uint8_t *srow = clean + (size_t)y_sh_row * (size_t)w;
+        int px = (int)roundf(sh_x);
+        if (px < 0) px = 0;
+        if (px >= w) px = w - 1;
+        if (srow[px]) {
+            int l = px, r = px;
+            while (l > 0 && srow[l - 1]) l--;
+            while (r + 1 < w && srow[r + 1]) r++;
+            if (axis_cx >= (float)l && axis_cx <= (float)r) sh_merged = 1;
+        }
+    }
+    int has_upper_branch = 0;
+    if (sh_merged) {
+        int y_up0 = (int)floorf(sh_y - 0.25f * (float)body_H);
+        if (y_up0 < 0) y_up0 = 0;
+        int y_up1 = y_sh_row - 2;
+        if (y_up1 >= h) y_up1 = h - 1;
+        if (side > 0) {
+            int x_up = (int)ceilf(axis_cx + core_half + 2.0f);
+            if (x_up < 0) x_up = 0;
+            for (int y = y_up0; y <= y_up1 && !has_upper_branch; ++y) {
+                const uint8_t *r = clean + (size_t)y * (size_t)w;
+                for (int x = x_up; x < w; ++x)
+                    if (r[x]) { has_upper_branch = 1; break; }
+            }
+        } else {
+            int x_up = (int)floorf(axis_cx - core_half - 2.0f);
+            if (x_up >= w) x_up = w - 1;
+            for (int y = y_up0; y <= y_up1 && !has_upper_branch; ++y) {
+                const uint8_t *r = clean + (size_t)y * (size_t)w;
+                for (int x = 0; x <= x_up; ++x)
+                    if (r[x]) { has_upper_branch = 1; break; }
+            }
+        }
+    }
+    if (sh_merged && !has_upper_branch &&
+        ((float)sx - axis_cx) * (float)side > 1.25f * core_half) {
+        sx = (int)roundf(axis_cx + (float)side * 1.25f * core_half);
+        if (sx < 1) sx = 1;
+        if (sx >= w - 1) sx = w - 2;
+    }
+
+    int best_sx = sx, best_sy = sy;
+    float best_sdt = -1.0f;
+    for (int dy = -5; dy <= 5; ++dy) {
+        for (int dx = -5; dx <= 5; ++dx) {
+            int nx = sx + dx, ny = sy + dy;
+            if (nx < 0 || nx >= w || ny < 0 || ny >= sub_h) continue;
+            float dv = dt[(size_t)ny * (size_t)w + (size_t)nx];
+            if (dv > best_sdt) { best_sdt = dv; best_sx = nx; best_sy = ny; }
+        }
+    }
+
+    int32_t start_idx = (int32_t)(best_sy * w + best_sx);
+    dist[start_idx] = 0.0f;
+    geo[start_idx] = 0.0f;
+
+    /* Min-heap con decrease-key: una sola entrada por píxel, sin desbordes
+     * por relajaciones repetidas. */
+    int heap_sz = 0;
+    #define HEAP_SWAP(i, j) do { \
+        int32_t ht = heap[(i)]; heap[(i)] = heap[(j)]; heap[(j)] = ht; \
+        hpos[heap[(i)]] = (i); hpos[heap[(j)]] = (j); \
+    } while (0)
+    #define HEAP_UP(idx_) do { \
+        int hup = (idx_); \
+        while (hup > 0) { \
+            int hp = (hup - 1) >> 1; \
+            if (dist[heap[hup]] < dist[heap[hp]]) { \
+                HEAP_SWAP(hup, hp); hup = hp; \
+            } else break; \
+        } \
+    } while (0)
+    #define HEAP_DOWN(idx_) do { \
+        int hdn = (idx_); \
+        while (1) { \
+            int hl = (hdn << 1) + 1, hr = hl + 1, hs = hdn; \
+            if (hl < heap_sz && dist[heap[hl]] < dist[heap[hs]]) hs = hl; \
+            if (hr < heap_sz && dist[heap[hr]] < dist[heap[hs]]) hs = hr; \
+            if (hs != hdn) { HEAP_SWAP(hdn, hs); hdn = hs; } \
+            else break; \
+        } \
+    } while (0)
+
+    heap[0] = start_idx;
+    hpos[start_idx] = 0;
+    heap_sz = 1;
+
+    const int nx8[8] = { -1,  1,  0,  0, -1,  1, -1,  1 };
+    const int ny8[8] = {  0,  0, -1,  1, -1, -1,  1,  1 };
+    const float step8[8] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.4142f, 1.4142f, 1.4142f, 1.4142f };
+
+    float wall_x = axis_cx + (float)side * (0.45f * core_half);
+    int32_t best_end = -1;
+    float max_reach = 0.0f;
+    int32_t best_high = -1;
+    int best_high_y = h + 1;
+    float best_high_geod = 0.0f;
+
+    while (heap_sz > 0) {
+        int32_t u = heap[0];
+        heap_sz--;
+        hpos[u] = -1;
+        if (heap_sz > 0) {
+            heap[0] = heap[heap_sz];
+            hpos[heap[0]] = 0;
+            HEAP_DOWN(0);
+        }
+        if (vis[u]) continue;
+        vis[u] = 1;
+
+        int ux = u % w;
+        int uy = u / w;
+
+        /* La longitud que importa es la del camino geodésico, no la cuerda
+         * hombro-mano: un brazo doblado puede tener la mano cerca del hombro
+         * y seguir siendo una rama larga. */
+        float geod = geo[u];
+        int gy_u = uy + y0;
+        if (!central[u] &&
+            ((float)ux - axis_cx) * (float)side > 0.45f * core_half) {
+            if (geod > max_reach) {
+                max_reach = geod;
+                best_end = u;
+            }
+            /* Candidato de brazo levantado: el píxel más alto que tenga un
+             * tramo lateral real (no una hebra de pelo que solo baja del
+             * centro). La manga colgante del brazo levantado puede ser el
+             * punto más lejano; la mano está en el extremo alto. */
+            if (nclen[u] >= 0.04f * (float)body_H &&
+                nclen[u] >= 0.5f * geod &&
+                (gy_u < best_high_y ||
+                 (gy_u == best_high_y && geod > best_high_geod))) {
+                best_high = u;
+                best_high_y = gy_u;
+                best_high_geod = geod;
+            }
+        }
+
+        for (int d = 0; d < 8; ++d) {
+            int vx = ux + nx8[d];
+            int vy = uy + ny8[d];
+            if (vx < 0 || vx >= w || vy < 0 || vy >= sub_h) continue;
+            if (((float)vx - wall_x) * (float)side < 0.0f) continue;
+
+            size_t vidx = (size_t)vy * (size_t)w + (size_t)vx;
+            if (vis[vidx]) continue;
+            int gy = vy + y0;
+            if (central[vidx] && (gy < grace0 || gy > grace1)) continue;
+            float dv = dt[vidx];
+            if (dv <= 0.5f) continue;
+
+            float w_cost = step8[d] * (1.0f + 12.0f / (dv * dv + 0.5f));
+            float nd = dist[u] + w_cost;
+            if (nd < dist[vidx]) {
+                dist[vidx] = nd;
+                parent[vidx] = u;
+                geo[vidx] = geo[u] + step8[d];
+                nclen[vidx] = nclen[u] + (central[vidx] ? 0.0f : step8[d]);
+                int hi = hpos[vidx];
+                if (hi < 0) {
+                    hi = heap_sz++;
+                    heap[hi] = (int32_t)vidx;
+                    hpos[vidx] = hi;
+                }
+                HEAP_UP(hi);
+            }
+        }
+    }
+
+    #undef HEAP_SWAP
+    #undef HEAP_UP
+    #undef HEAP_DOWN
+
+    /* 3. Elegir muñeca y validar longitud mínima. Si hay una rama clara que
+     * sube por encima del hombro (brazo levantado), su extremo alto es la
+     * mano; si no, se usa el extremo geodésico más lejano (brazo caído,
+     * abierto o doblado a la cintura). Después se extrae el codo. */
+    int32_t chosen = best_end;
+    float chosen_geod = max_reach;
+    float need = 0.22f * (float)body_H;
+    if (best_high >= 0 &&
+        (float)best_high_y < sh_y - 0.04f * (float)body_H) {
+        chosen = best_high;
+        chosen_geod = best_high_geod;
+        need = 0.05f * (float)body_H;
+    }
+    int found = 0;
+    if (chosen >= 0 && chosen_geod >= need) {
+        float wx = (float)(chosen % w);
+        float wy = (float)(chosen / w + y0);
+        *out_wrist_x = wx;
+        *out_wrist_y = wy;
+
+        float seg_dx = wx - sh_x;
+        float seg_dy = wy - sh_y;
+        float seg_len = sqrtf(seg_dx * seg_dx + seg_dy * seg_dy);
+
+        float max_perp = -1.0f;
+        float ex = 0.5f * (sh_x + wx);
+        float ey = 0.5f * (sh_y + wy);
+
+        int32_t cur = chosen;
+        int steps = 0;
+        while (cur >= 0 && steps < 4000) {
+            float px = (float)(cur % w);
+            float py = (float)(cur / w + y0);
+            float t_proj = ((px - sh_x) * seg_dx + (py - sh_y) * seg_dy) /
+                           (seg_len * seg_len + 1e-6f);
+            if (t_proj >= 0.22f && t_proj <= 0.78f && seg_len > 1.0f) {
+                float perp = fabsf((px - sh_x) * seg_dy - (py - sh_y) * seg_dx) / seg_len;
+                if (perp > max_perp) {
+                    max_perp = perp;
+                    ex = px;
+                    ey = py;
+                }
+            }
+            cur = parent[cur];
+            steps++;
+        }
+
+        if (max_perp > 0.035f * (float)body_H) {
+            *out_elbow_x = ex;
+            *out_elbow_y = ey;
+        } else {
+            *out_elbow_x = 0.5f * (sh_x + wx);
+            *out_elbow_y = 0.5f * (sh_y + wy);
+        }
+        found = 1;
+    }
+
+    free(dt); free(cin); free(cout);
+    free(dist); free(parent); free(geo); free(nclen); free(vis); free(central);
+    free(heap); free(hpos);
+    return found;
+}
+
 /* Detecta automáticamente los 15 puntos [MOTOR_T3_NJOINTS * 2] desde la
  * silueta binaria. */
 static inline int trazo_auto_detect_landmarks(
@@ -357,10 +768,31 @@ static inline int trazo_auto_detect_landmarks(
         }
     }
 
-    out_pts_px[5 * 2 + 0] = elbow_lx; out_pts_px[5 * 2 + 1] = (float)y_elbow;
-    out_pts_px[6 * 2 + 0] = elbow_rx; out_pts_px[6 * 2 + 1] = (float)y_elbow;
-    out_pts_px[7 * 2 + 0] = wrist_lx; out_pts_px[7 * 2 + 1] = (float)y_wrist;
-    out_pts_px[8 * 2 + 0] = wrist_rx; out_pts_px[8 * 2 + 1] = (float)y_wrist;
+    /* Primera vía para brazos levantados/abiertos/doblados: rastreo por
+     * cresta medial y longitud geodésica. Si un lado no tiene una rama
+     * lateral suficiente, se conserva el respaldo de arriba. */
+    float elbow_ly = (float)y_elbow, elbow_ry = (float)y_elbow;
+    float wrist_ly = (float)y_wrist, wrist_ry = (float)y_wrist;
+    float tx = 0.0f, ty = 0.0f, twx = 0.0f, twy = 0.0f;
+    if (trazo_track_single_arm_medial(
+            clean, w, h, out_pts_px[3 * 2 + 0], (float)y_sh,
+            neck_cx, y_neck, y_crotch, H,
+            +1, &tx, &ty, &twx, &twy)) {
+        elbow_lx = tx; elbow_ly = ty;
+        wrist_lx = twx; wrist_ly = twy;
+    }
+    if (trazo_track_single_arm_medial(
+            clean, w, h, out_pts_px[4 * 2 + 0], (float)y_sh,
+            neck_cx, y_neck, y_crotch, H,
+            -1, &tx, &ty, &twx, &twy)) {
+        elbow_rx = tx; elbow_ry = ty;
+        wrist_rx = twx; wrist_ry = twy;
+    }
+
+    out_pts_px[5 * 2 + 0] = elbow_lx; out_pts_px[5 * 2 + 1] = elbow_ly;
+    out_pts_px[6 * 2 + 0] = elbow_rx; out_pts_px[6 * 2 + 1] = elbow_ry;
+    out_pts_px[7 * 2 + 0] = wrist_lx; out_pts_px[7 * 2 + 1] = wrist_ly;
+    out_pts_px[8 * 2 + 0] = wrist_rx; out_pts_px[8 * 2 + 1] = wrist_ry;
 
     #undef ROW_CENTRAL_RUN
     #undef ROW_RUN_NEAR
