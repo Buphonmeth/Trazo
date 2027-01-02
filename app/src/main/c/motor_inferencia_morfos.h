@@ -36,6 +36,14 @@
 #define MINF_BODY_SECTION_MASK 0x7FFEu
 #define MINF_MIN_COVERAGE MOTOR_RETICULA_MIN_COVERAGE
 #define MINF_MIN_COMPLEXION_IOU 0.52f
+/* Fase 4B: alpha_depth inicial documentado; no modifica lambda base. */
+#define MINF_ALPHA_DEPTH_DEFAULT 1.0f
+#define MINF_DEPTH_EPS 1e-12
+
+enum {
+    MINF_DEPTH_AXIS_X = 0,
+    MINF_DEPTH_AXIS_Y = 1
+};
 
 typedef struct MotorInferenciaMorfos {
     int n_keys;
@@ -72,6 +80,11 @@ typedef struct MotorInferenciaMorfos {
     float contour_rms_weighted_after_px;
     float improvement_weighted_pct;
     int directional_weight_enabled;   /* Fase 4A: peso por dirección de error */
+    float alpha_depth;                /* Fase 4B: escala del freno de profundidad */
+    int depth_regularization_enabled; /* 1 si alpha_depth > 0 */
+    int depth_hidden_axis;            /* MINF_DEPTH_AXIS_X o MINF_DEPTH_AXIS_Y */
+    float rho_depth[MINF_MAX_KEYS];   /* relación profundidad oculta / plano visible */
+    float depth_penalty_diag[MINF_MAX_KEYS]; /* lambda * alpha_depth * rho_depth */
     float d3_mean_m, d3_max_m;        /* desplazamiento 3D medio/máximo */
 } MotorInferenciaMorfos;
 

@@ -141,6 +141,45 @@ static double inf_directional_weight(const MotorT3Pose *pose, const float *p,
     return align;
 }
 
+/* Eje oculto para el freno de profundidad. En 2D y en vistas horizontales con
+ * fwd.y dominante se oculta Y; si fwd.x domina, se oculta X. Los tres cuartos
+ * usan el componente dominante de cam_forward. */
+static int inf_depth_hidden_axis(const MotorT3Pose *pose) {
+    double fx = 0.0, fy = 1.0;
+    if (pose && pose->cam_3d) {
+        fx = pose->cam_forward[0];
+        fy = pose->cam_forward[1];
+        double len = hypot(fx, fy);
+        if (len < 0.5) return MINF_DEPTH_AXIS_Y;
+    }
+    return fabs(fx) > fabs(fy) ? MINF_DEPTH_AXIS_X : MINF_DEPTH_AXIS_Y;
+}
+
+/* Relación adimensional entre la energía de profundidad oculta y la energía del
+ * plano visible, calculada desde los deltas en reposo sobre kept. */
+static double inf_rho_depth(const MotorT3 *m, uint32_t key, int hidden_axis) {
+    if (!m || !m->body_key_deltas || key >= m->n_keys || m->n_kept == 0) return 0.0;
+    const float *d = m->body_key_deltas + (size_t)key * m->n_kept * 3u;
+    double sx = 0.0, sy = 0.0, sz = 0.0;
+    for (size_t v = 0; v < m->n_kept; ++v) {
+        double dx = (double)d[v * 3 + 0];
+        double dy = (double)d[v * 3 + 1];
+        double dz = (double)d[v * 3 + 2];
+        sx += dx * dx;
+        sy += dy * dy;
+        sz += dz * dz;
+    }
+    double hidden, visible;
+    if (hidden_axis == MINF_DEPTH_AXIS_X) {
+        hidden = sx;
+        visible = sy + sz;
+    } else {
+        hidden = sy;
+        visible = sx + sz;
+    }
+    return hidden / (visible + (double)MINF_DEPTH_EPS);
+}
+
 int motor_inferencia_morfos_key(const MotorT3 *m, const char *name) {
     if (!m || !name || !m->key_names) return -1;
     for (uint32_t i = 0; i < m->n_keys; ++i) {
@@ -216,7 +255,8 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
                              float max_err_px,
                              float min_entry_iou,
                              float min_improve_pct,
-                             int use_smooth_contour);
+                             int use_smooth_contour,
+                             float alpha_depth);
 
 int motor_inferencia_morfos_complexion(MotorInferenciaMorfos *out,
                                        const MotorT3 *m,
@@ -271,7 +311,7 @@ int motor_inferencia_morfos_complexion_fine(MotorInferenciaMorfos *out,
     }
     return inf_build_ex_impl(out, m, pose, r, keys, n_found, lo, hi,
                              0.015f, MINF_BODY_SECTION_MASK,
-                             45.0f, 0.70f, 2.0f, 1);
+                             45.0f, 0.70f, 2.0f, 1, MINF_ALPHA_DEPTH_DEFAULT);
 }
 
 int motor_inferencia_morfos_build(MotorInferenciaMorfos *out,
@@ -297,10 +337,12 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
                              float max_err_px,
                              float min_entry_iou,
                              float min_improve_pct,
-                             int use_smooth_contour) {
+                             int use_smooth_contour,
+                             float alpha_depth) {
     if (!out || !m || !pose || !r || !keys || !lo || !hi ||
         n_keys < 1 || n_keys > MINF_MAX_KEYS || !m->key_values) return 0;
     memset(out, 0, sizeof(*out));
+    if (alpha_depth < 0.0f) alpha_depth = 0.0f;
     out->n_keys = n_keys;
     out->lambda = lambda;
     out->pose_rms_px = pose->rms_px;
@@ -315,6 +357,9 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
     out->min_entry_iou = min_entry_iou;
     out->use_smooth_contour = use_smooth_contour;
     out->directional_weight_enabled = 1;
+    out->alpha_depth = alpha_depth;
+    out->depth_regularization_enabled = alpha_depth > 0.0f;
+    out->depth_hidden_axis = inf_depth_hidden_axis(pose);
     {
         float req_imp = (min_improve_pct > 0.0f) ? min_improve_pct : 5.0f;
         out->min_improve_pct = req_imp;
@@ -526,7 +571,14 @@ static int inf_build_ex_impl(MotorInferenciaMorfos *out,
         g[j] = gs;
         diag_orig[j] = H[j][j];
         out->jac_rms[j] = (float)sqrt(diag_orig[j] / (double)rows);
+        double rho = inf_rho_depth(m, (uint32_t)out->key_index[j],
+                                   out->depth_hidden_axis);
+        double dpen = (alpha_depth > 0.0f)
+            ? (double)lambda * (double)alpha_depth * rho : 0.0;
+        out->rho_depth[j] = (float)rho;
+        out->depth_penalty_diag[j] = (float)dpen;
         H[j][j] = H[j][j] * (1.0 + (double)lambda) + 1e-12;
+        H[j][j] += dpen;
     }
     /* Acoplamiento de simetría bilateral (l-* vs r-*) escalado a la diagonal
      * original de H. El solver resuelve H δ = g y la penalización es sobre los
@@ -688,7 +740,8 @@ int motor_inferencia_morfos_build_ex(MotorInferenciaMorfos *out,
                                      float min_entry_iou,
                                      float min_improve_pct) {
     return inf_build_ex_impl(out, m, pose, r, keys, n_keys, lo, hi, lambda,
-                             section_mask, max_err_px, min_entry_iou, min_improve_pct, 0);
+                             section_mask, max_err_px, min_entry_iou, min_improve_pct, 0,
+                             MINF_ALPHA_DEPTH_DEFAULT);
 }
 
 static float inf_reticle_contour_rms(const MotorReticula *r, uint32_t section_mask,
@@ -825,6 +878,7 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
                "  \"contour_rms_unweighted_before_px\": %.6f, \"contour_rms_unweighted_after_px\": %.6f,\n"
                "  \"contour_rms_weighted_before_px\": %.6f, \"contour_rms_weighted_after_px\": %.6f, "
                "\"improvement_weighted_pct\": %.4f, \"directional_weight_enabled\": %d,\n"
+               "  \"alpha_depth\": %.6f, \"depth_regularization_enabled\": %d, \"depth_hidden_axis\": \"%s\",\n"
                "  \"d3_mean_m\": %.8f, \"d3_max_m\": %.8f, \"diag_ratio\": %.6f,\n"
                "  \"uses_ai\": false,\n  \"keys\": [\n",
             out->status, out->reason, out->n_keys, (double)out->lambda, out->section_mask,
@@ -838,18 +892,22 @@ int motor_inferencia_morfos_write(const MotorInferenciaMorfos *out, const char *
             (double)out->contour_rms_unweighted_before_px, (double)out->contour_rms_unweighted_after_px,
             (double)out->contour_rms_weighted_before_px, (double)out->contour_rms_weighted_after_px,
             (double)out->improvement_weighted_pct, out->directional_weight_enabled,
+            (double)out->alpha_depth, out->depth_regularization_enabled,
+            out->depth_hidden_axis == MINF_DEPTH_AXIS_X ? "X" : "Y",
             (double)out->d3_mean_m, (double)out->d3_max_m,
             (double)out->diag_ratio);
     for (int i = 0; i < out->n_keys; ++i) {
         fprintf(f, "    {\"index\": %d, \"name\": \"%s\", \"current\": %.8f, "
                    "\"proposed\": %.8f, \"delta\": %.8f, \"lo\": %.6f, \"hi\": %.6f, "
-                   "\"at_bound\": %d, \"jac_rms_px\": %.6f}%s\n",
+                   "\"at_bound\": %d, \"jac_rms_px\": %.6f, "
+                   "\"rho_depth\": %.9g, \"depth_penalty_diag\": %.9g}%s\n",
                 out->key_index[i], out->key_name[i], (double)out->current[i],
                 (double)out->proposed[i], (double)out->delta[i], (double)out->lo[i],
                 (double)out->hi[i], out->at_bound[i], (double)out->jac_rms[i],
+                (double)out->rho_depth[i], (double)out->depth_penalty_diag[i],
                 i + 1 < out->n_keys ? "," : "");
     }
-    fprintf(f, "  ],\n  \"limits\": \"Prototipo de inferencia de morfos por contorno 2D frontal. default=CP4 acotado a muslo y pantorrilla (secciones 11..14, error <=25 px, pose RMS <=15, reticula estandar cobertura >=75 %% e IoU >=0.91). complexion usa claves reales de tronco/cadera/hombros/piernas y permite una entrada hipotetica con IoU >=0.52 solo si pose.ok y cobertura pasan; exige mejora >=5.0 %%. fine es la segunda pasada de complexion con lambda 0.015, max_err 45 px, entrada IoU >=0.70 y mejora >=2.0 %%; usa el contorno observado suavizado (Taubin, 4 iteraciones) para los pares type 1 y las claves pareadas l-/r- de extremidad (upperleg, lowerleg, upperarm) con penalizacion de simetria bilateral escalada a diag_orig (media aritmetica de ambos, alpha 0.35 en la fina y 0.15 en otras pasadas, piso 18.0); la primera pasada (solo measure-*) y el refinador conservan el objetivo de pixel. La validacion posterior en la app usa 1.2 %% para la pasada fina y 2.0 %% para las demas, permite una caida de IoU de hasta 0.002 en la fina y puede revertir. La puerta 0.72 es solo para foto real con pose.ok y cobertura >=0.75; los autotests sinteticos y el motor conservan 0.91. No aplica al modelo canonico, no guarda blend, no hace rerender externo ni validacion CP6. Los umbrales no estan calibrados en foto real ni sustituyen CP2.\"\n}\n");
+    fprintf(f, "  ],\n  \"limits\": \"Prototipo de inferencia de morfos por contorno 2D frontal. default=CP4 acotado a muslo y pantorrilla (secciones 11..14, error <=25 px, pose RMS <=15, reticula estandar cobertura >=75 %% e IoU >=0.91). complexion usa claves reales de tronco/cadera/hombros/piernas y permite una entrada hipotetica con IoU >=0.52 solo si pose.ok y cobertura pasan; exige mejora >=5.0 %%. fine es la segunda pasada de complexion con lambda 0.015, max_err 45 px, entrada IoU >=0.70 y mejora >=2.0 %%; usa el contorno observado suavizado (Taubin, 4 iteraciones) para los pares type 1 y las claves pareadas l-/r- de extremidad (upperleg, lowerleg, upperarm) con penalizacion de simetria bilateral escalada a diag_orig (media aritmetica de ambos, alpha 0.35 en la fina y 0.15 en otras pasadas, piso 18.0); la primera pasada (solo measure-*) y el refinador conservan el objetivo de pixel. La validacion posterior en la app usa 1.2 %% para la pasada fina y 2.0 %% para las demas, permite una caida de IoU de hasta 0.002 en la fina y puede revertir. La puerta 0.72 es solo para foto real con pose.ok y cobertura >=0.75; los autotests sinteticos y el motor conservan 0.91. La fase 4B anade a la diagonal lambda*alpha_depth*rho_depth; rho_depth se calcula desde body_key_deltas sobre kept y el eje oculto es Y en frontal/trasera/2D y X en perfil o cuando fwd.x domina. No aplica al modelo canonico, no guarda blend, no hace rerender externo ni validacion CP6. Los umbrales no estan calibrados en foto real ni sustituyen CP2.\"\n}\n");
     fclose(f);
     return 1;
 }
@@ -1048,18 +1106,53 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
     pose.reject_reason[0] = '\0';
     int w = (int)m.cam_w, h = (int)m.cam_h;
     uint8_t *img = (uint8_t *)malloc((size_t)w * (size_t)h * 4);
+    uint8_t *mix_img = NULL;
     MotorReticula r_id; memset(&r_id, 0, sizeof(r_id));
     MotorReticula r_dose; memset(&r_dose, 0, sizeof(r_dose));
+    MotorReticula r_mix; memset(&r_mix, 0, sizeof(r_mix));
     MotorInferenciaMorfos id; memset(&id, 0, sizeof(id));
     MotorInferenciaMorfos dose; memset(&dose, 0, sizeof(dose));
+    MotorInferenciaMorfos mix_on; memset(&mix_on, 0, sizeof(mix_on));
+    MotorInferenciaMorfos mix_off; memset(&mix_off, 0, sizeof(mix_off));
     int ok = 0;
     int kt = motor_inferencia_morfos_key(&m, "measure-thigh-circ-incr");
     int kc = motor_inferencia_morfos_key(&m, "measure-calf-circ-incr");
-    if (!img || kt < 0 || kc < 0) {
+    int kd = motor_inferencia_morfos_key(&m, "trazo_mama_retraer_polo_inferior_v1");
+    int ksh = motor_inferencia_morfos_key(&m, "measure-shoulder-dist-decr");
+    if (!img || kt < 0 || kc < 0 || kd < 0 || ksh < 0) {
         printf("MOTOR_INFERENCIA_MORFOS_KEYS_FAIL\n");
         goto done;
     }
-    float bt = m.key_values[kt], bc = m.key_values[kc];
+    float bt = m.key_values[kt], bc = m.key_values[kc], bd = m.key_values[kd];
+    int axis_good = 1;
+    {
+        MotorT3Pose ap = pose;
+        static const struct { double fx, fy; int axis; } axes[] = {
+            { 0.0, 1.0, MINF_DEPTH_AXIS_Y },
+            { 0.0, -1.0, MINF_DEPTH_AXIS_Y },
+            { 1.0, 0.0, MINF_DEPTH_AXIS_X },
+            { -1.0, 0.0, MINF_DEPTH_AXIS_X },
+            { 0.6, 0.8, MINF_DEPTH_AXIS_Y },
+            { 0.8, 0.6, MINF_DEPTH_AXIS_X },
+            { -0.6, 0.8, MINF_DEPTH_AXIS_Y },
+            { -0.8, 0.6, MINF_DEPTH_AXIS_X }
+        };
+        ap.cam_3d = 1;
+        for (size_t i = 0; i < sizeof(axes) / sizeof(axes[0]); ++i) {
+            ap.cam_forward[0] = axes[i].fx;
+            ap.cam_forward[1] = axes[i].fy;
+            ap.cam_forward[2] = 0.0;
+            if (inf_depth_hidden_axis(&ap) != axes[i].axis) axis_good = 0;
+        }
+        ap.cam_3d = 0;
+        if (inf_depth_hidden_axis(&ap) != MINF_DEPTH_AXIS_Y) axis_good = 0;
+    }
+    double rho_shoulder_y = inf_rho_depth(&m, (uint32_t)ksh, MINF_DEPTH_AXIS_Y);
+    double rho_shoulder_x = inf_rho_depth(&m, (uint32_t)ksh, MINF_DEPTH_AXIS_X);
+    if (!(rho_shoulder_y == 0.0 && rho_shoulder_x > 0.0)) axis_good = 0;
+    printf("MOTOR_INFERENCIA_DEPTH_AXES axis_checks=9 rho_shoulder_y=%.9g "
+           "rho_shoulder_x=%.9g result=%s\n",
+           rho_shoulder_y, rho_shoulder_x, axis_good ? "PASS" : "FAIL");
     float joints[MOTOR_T3_NJOINTS][2];
     if (!inf_render(&m, &pose, img, w, h, joints) ||
         !motor_reticula_build(&r_id, img, w, h, joints, &m, &pose, NULL) ||
@@ -1131,6 +1224,70 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
         snprintf(cdir, sizeof(cdir), "%s\\complexion", base);
         (void)motor_inferencia_morfos_write(&comp, cdir);
     }
+    /* Fase 4B: verdad mixta con una clave visible y una clave de profundidad
+     * pura. La clave pura no desplaza X/Z, por lo que la silueta solo codifica
+     * la dosis visible. Se compara además alpha_depth=0 para diagnóstico. */
+    float mix_target_t = 0.5f, mix_target_d = 0.25f;
+    mix_img = (uint8_t *)malloc((size_t)w * (size_t)h * 4);
+    if (!mix_img) {
+        printf("MOTOR_INFERENCIA_MORFOS_MIXED_BUILD_FAIL\n");
+        goto done;
+    }
+    m.key_values[kt] = mix_target_t;
+    m.key_values[kd] = mix_target_d;
+    int mix_rendered = inf_render(&m, &pose, mix_img, w, h, joints);
+    m.key_values[kt] = bt;
+    m.key_values[kd] = bd;
+    int mix_ok = 0, mix_off_ok = 0;
+    if (!mix_rendered || !motor_reticula_build(&r_mix, mix_img, w, h, joints, &m, &pose, NULL)) {
+        printf("MOTOR_INFERENCIA_MORFOS_MIXED_BUILD_FAIL\n");
+        goto done;
+    }
+    {
+        int mix_keys[2] = { kt, kd };
+        float mix_lo[2] = { 0.0f, 0.0f };
+        float mix_hi[2] = { 1.0f, 1.0f };
+        mix_ok = inf_build_ex_impl(&mix_on, &m, &pose, &r_mix, mix_keys, 2,
+                                   mix_lo, mix_hi, MINF_LAMBDA_DEFAULT,
+                                   MINF_LEG_SECTION_MASK, 25.0f, -1.0f, 5.0f, 0,
+                                   MINF_ALPHA_DEPTH_DEFAULT);
+        mix_off_ok = inf_build_ex_impl(&mix_off, &m, &pose, &r_mix, mix_keys, 2,
+                                       mix_lo, mix_hi, MINF_LAMBDA_DEFAULT,
+                                       MINF_LEG_SECTION_MASK, 25.0f, -1.0f, 5.0f, 0,
+                                       0.0f);
+    }
+    if (mix_ok) {
+        char mdir[1200];
+        snprintf(mdir, sizeof(mdir), "%s\\mixed", base);
+        (void)motor_inferencia_morfos_write(&mix_on, mdir);
+    }
+    if (mix_off_ok) {
+        char mdir[1200];
+        snprintf(mdir, sizeof(mdir), "%s\\mixed_off", base);
+        (void)motor_inferencia_morfos_write(&mix_off, mdir);
+    }
+    float mix_err = fabsf(mix_on.proposed[0] - mix_target_t);
+    float mix_depth_delta = mix_on.proposed[1] - bd;
+    int mixed_good = mix_ok && mix_off_ok && mix_on.status == 1 &&
+                     mix_err < 0.05f && fabsf(mix_depth_delta) < 0.05f &&
+                     mix_on.depth_regularization_enabled == 1 &&
+                     fabsf(mix_on.alpha_depth - MINF_ALPHA_DEPTH_DEFAULT) < 1e-6f &&
+                     mix_on.rho_depth[1] > 1000.0f &&
+                     mix_on.depth_penalty_diag[1] > 0.0f &&
+                     mix_off.depth_penalty_diag[1] == 0.0f;
+    printf("MOTOR_INFERENCIA_MIXED status=%d visible=%.5f target=%.5f err=%.5f "
+           "depth=%.5f base_depth=%.5f depth_delta=%.5f rho_vis=%.9g "
+           "rho_depth=%.9g penalty_depth=%.9g axis=%s alpha=%.3f result=%s\n",
+           mix_on.status, (double)mix_on.proposed[0], (double)mix_target_t, (double)mix_err,
+           (double)mix_on.proposed[1], (double)bd, (double)mix_depth_delta,
+           (double)mix_on.rho_depth[0], (double)mix_on.rho_depth[1],
+           (double)mix_on.depth_penalty_diag[1],
+           mix_on.depth_hidden_axis == MINF_DEPTH_AXIS_X ? "X" : "Y",
+           (double)mix_on.alpha_depth, mixed_good ? "PASS" : "FAIL");
+    printf("MOTOR_INFERENCIA_MIXED_OFF status=%d visible=%.5f depth=%.5f "
+           "penalty_depth=%.9g\n",
+           mix_off.status, (double)mix_off.proposed[0], (double)mix_off.proposed[1],
+           (double)mix_off.depth_penalty_diag[1]);
     float target_t = 0.5f, target_c = 0.3f;
     float err_t = fabsf(dose.proposed[0] - target_t);
     float err_c = fabsf(dose.proposed[1] - target_c);
@@ -1205,13 +1362,14 @@ int motor_inferencia_morfos_autotest(const char *model_path) {
                dose.contour_rms_after_px < dose.contour_rms_before_px &&
                dose.improvement_pct >= 5.0f && apply_good && rollback_good && gate_ok &&
                sil_good && comp_ok && comp.n_keys >= 2 &&
-               (comp.status == 0 || comp.status == 1);
+               (comp.status == 0 || comp.status == 1) && mixed_good && axis_good;
     printf("MOTOR_INFERENCIA_MORFOS_%s\n", good ? "PASS" : "FAIL");
     ok = good;
 
 done:
     if (r_id.pairs || r_id.mask) motor_reticula_free(&r_id);
     if (r_dose.pairs || r_dose.mask) motor_reticula_free(&r_dose);
-    free(img); motor_t3_pose_free(&pose); motor_t3_free(&m);
+    if (r_mix.pairs || r_mix.mask) motor_reticula_free(&r_mix);
+    free(mix_img); free(img); motor_t3_pose_free(&pose); motor_t3_free(&m);
     return ok;
 }
