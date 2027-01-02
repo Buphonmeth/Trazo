@@ -473,6 +473,9 @@ static int g_motor_ready = 0;
  * oficial) se publica aqui para que Blender la lea por mmap. El mapeo queda
  * abierto mientras viva la app. */
 static MotorBlenderSyncMap g_blender_sync;
+/* Último seq que la app ya publicó o aplicó desde Blender; evita reaplicar
+ * paquetes propios y el eco entre los dos lados. */
+static uint32_t g_blender_sync_last_seq = 0;
 /* Registro v3 persistente para alimentar el filtro de vistas de la retícula. */
 static MotorRegistroReticula g_registro_reticula;
 static int g_registro_reticula_ready = 0;
@@ -564,6 +567,19 @@ static void photo_blender_sync_publish(const float *values) {
     MotorBlenderSyncBlock *block = motor_blender_sync_block(&g_blender_sync);
     if (!block) return;
     motor_blender_sync_write_values(block, &g_motor, values, MOTOR_BLENDER_SYNC_ORIGIN_APP);
+    g_blender_sync_last_seq = block->seq;
+}
+
+/* Lee lo que haya movido el usuario en Blender y lo deja solo en out_values
+ * (g_preview_keys). No toca g_motor.key_values ni la retícula observada. */
+static int photo_blender_sync_pull(float *out_values) {
+    if (!g_motor_ready || !g_motor.key_names || !out_values || g_motor.n_keys == 0) return 0;
+    if (!g_blender_sync.view) {
+        if (!motor_blender_sync_open(&g_blender_sync, MOTOR_BLENDER_SYNC_NAME)) return 0;
+    }
+    MotorBlenderSyncBlock *block = motor_blender_sync_block(&g_blender_sync);
+    if (!block) return 0;
+    return motor_blender_sync_pull(block, &g_motor, out_values, &g_blender_sync_last_seq);
 }
 
 static const char *photo_preview_key_name(uint32_t i) {
@@ -2699,6 +2715,14 @@ static void photo_panel_flow(App *a, UiRect c) {
 
 void scr_photo(App *a) {
     Ui *u = &a->ui;
+    if (g_preview_ready && !u->down && g_motor.n_keys <= PHOTO_MAX_PREVIEW_KEYS) {
+        float incoming[PHOTO_MAX_PREVIEW_KEYS];
+        if (photo_blender_sync_pull(incoming)) {
+            memcpy(g_preview_keys, incoming, (size_t)g_motor.n_keys * sizeof(float));
+            g_preview_dirty = 1;
+            (void)motor_pose_update_overlay(a, g_preview_keys);
+        }
+    }
     plat_set_pick_dir(PHOTO_REF_DIR);
     if (!a->ref.img.rgba && !a->photo_tried) {
         a->photo_tried = true;

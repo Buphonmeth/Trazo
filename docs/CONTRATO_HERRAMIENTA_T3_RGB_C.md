@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.4 (integración de IoU visible y simetría con lado oculto; criterios sin cambio)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. R7 sigue separado.
+- **Versión:** 1.5 (sincronización bidireccional C↔Blender; criterios sin cambio)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. Nota 1.4: integración del motor C ordenada por el usuario el 2027-01-02; no cambia umbrales ni criterios. Nota 1.5: canal bidireccional de vista previa con Blender; no cambia umbrales ni criterios. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
@@ -27,7 +27,7 @@
 - Máscara/reticula observada, cobertura, pares y silueta T3; IoU global `mask_iou` (puerta) y `mask_iou_vis` (diagnóstico de la parte visible) y por 17 regiones.
 - Medida por triángulo, inferencia de morphs y resultado de `apply_validate` (aplicado, rollback o abstención).
 - Propuesta JSON/CSV con `mask_iou_vis`, `occluded_side`, `inferred_by_symmetry` y `sym_delta_max`, y, si se aplica, candidato derivado con rig/UV/morphs y bin/manifiesto/registro coherentes.
-- Publicación de claves en `Local\TrazoBlenderSync`; el add-on de Blender las lee.
+- Canal bidireccional en `Local\TrazoBlenderSync`: la app publica la vista previa (`origin=1`); el add-on la lee y publica cambios locales de shape keys (`origin=2`). C aplica los cambios de Blender solo a `g_preview_keys`, sin tocar `g_motor.key_values` ni la retícula observada hasta promover.
 
 ## 4. Criterios de aceptación de la herramienta
 
@@ -89,6 +89,15 @@
 - App recompilada: `dist/AvatarTrainingSuite.exe`, SHA `E9270BB4…`.
 - Estado: T3 **NO APROBADO**, `measurement_fit=false`, R7 0/368233.
 
+## 4.c Nota de versión 1.5 — sincronización bidireccional C↔Blender (2027-01-02)
+
+- Por instrucción del usuario se añadió lectura en C de paquetes nuevos de Blender y escritura en Blender de cambios locales de shape keys, con `origin` (1 = app C, 2 = Blender), `seq` con seqlock, `magic`, `names_hash`, `Basis=0` y recorte `[-3,3]`.
+- **Aislamiento:** los cambios que vuelven de Blender se aplican únicamente a `g_preview_keys`; no tocan `g_motor.key_values` ni la retícula observada. `g_preview_dirty=1` y el overlay se actualizan; la promoción sigue siendo una acción explícita.
+- **Anti-eco:** C fija el `seq` que publica; Blender guarda `last_vals` y el `seq` que publica; un paquete `origin=1` no se aplica como cambio de Blender y viceversa.
+- Se conserva el bloque real de 512 B `Local\TrazoBlenderSync` (`magic 0x545A4B31`) y las firmas existentes; el wrapper aportado con otro nombre/layout de 536 B se adaptó a este bloque.
+- App recompilada: `EDE3DEF1…`; add-on `trazo_blender_sync.py` v1.2.0 SHA `40AA36CA…`, copia idéntica instalada en Blender 5.3.
+- Estado: T3 **NO APROBADO**, `measurement_fit=false`, R7 0/368233. Sin cambios en modelo, manifiesto, registro ni candidato.
+
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
@@ -99,7 +108,7 @@
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3) y 1.4 (integración de IoU visible y simetría con lado oculto) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6), 1.3 (R1–R3), 1.4 (IoU visible y simetría con lado oculto) y 1.5 (sincronización bidireccional C↔Blender) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 

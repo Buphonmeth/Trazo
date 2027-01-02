@@ -68,4 +68,11 @@ int motor_blender_sync_read(const MotorBlenderSyncBlock *block, uint64_t expecte
                             float *out_keys, uint32_t n_keys, uint8_t *out_origin,
                             uint32_t *out_seq);
 
+/** Lee una actualización nueva publicada por Blender (origin=2), con
+ *  seqlock estable, magic y names_hash válidos. Aplica Basis=0 y recorta a
+ *  [-3,3]; no toca el modelo. Devuelve 1 si aplicó un paquete nuevo y deja
+ *  *last_seen_seq en el seq aplicado para no reaplicarlo ni hacer eco. */
+int motor_blender_sync_pull(const MotorBlenderSyncBlock *block, const MotorT3 *m,
+                            float *out_values, uint32_t *last_seen_seq);
+
 #endif /* MOTOR_BLENDER_SYNC_H */

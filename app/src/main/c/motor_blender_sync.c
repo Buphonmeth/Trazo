@@ -4,6 +4,7 @@
  */
 #include "motor_blender_sync.h"
 
+#include <math.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -93,7 +94,14 @@ void motor_blender_sync_write_values(MotorBlenderSyncBlock *block, const MotorT3
     block->origin = origin;
     memset(block->reserved, 0, sizeof(block->reserved));
     block->names_hash = motor_blender_sync_names_hash(m);
-    memcpy(block->keys, values, (size_t)m->n_keys * sizeof(float));
+    for (uint32_t i = 0; i < m->n_keys; ++i) {
+        float v = values[i];
+        if (i == 0 && m->key_names[0] &&
+            strcmp((const char *)m->key_names[0], "Basis") == 0) v = 0.0f;
+        if (v < -3.0f) v = -3.0f;
+        if (v > 3.0f) v = 3.0f;
+        block->keys[i] = v;
+    }
     if (m->n_keys < MOTOR_BLENDER_SYNC_MAX_KEYS) {
         memset(block->keys + m->n_keys, 0,
                (MOTOR_BLENDER_SYNC_MAX_KEYS - m->n_keys) * sizeof(float));
@@ -132,4 +140,30 @@ int motor_blender_sync_read(const MotorBlenderSyncBlock *block, uint64_t expecte
         return 1;
     }
     return 0;
+}
+
+int motor_blender_sync_pull(const MotorBlenderSyncBlock *block, const MotorT3 *m,
+                            float *out_values, uint32_t *last_seen_seq) {
+    if (!block || !m || !m->key_names || !out_values || !last_seen_seq) return 0;
+    if (m->n_keys == 0 || m->n_keys > MOTOR_BLENDER_SYNC_MAX_KEYS) return 0;
+    float tmp[MOTOR_BLENDER_SYNC_MAX_KEYS];
+    uint8_t origin = 0;
+    uint32_t seq = 0;
+    uint64_t expected_hash = motor_blender_sync_names_hash(m);
+    if (!motor_blender_sync_read(block, expected_hash, tmp, m->n_keys, &origin, &seq))
+        return 0;
+    if (origin != MOTOR_BLENDER_SYNC_ORIGIN_BLENDER) return 0;
+    if (seq == 0 || seq == *last_seen_seq) return 0;
+    for (uint32_t i = 0; i < m->n_keys; ++i) {
+        float v = tmp[i];
+        if (!isfinite(v)) return 0;
+        if (i == 0 && m->key_names[0] &&
+            strcmp((const char *)m->key_names[0], "Basis") == 0) v = 0.0f;
+        if (v < -3.0f) v = -3.0f;
+        if (v > 3.0f) v = 3.0f;
+        tmp[i] = v;
+    }
+    memcpy(out_values, tmp, (size_t)m->n_keys * sizeof(float));
+    *last_seen_seq = seq;
+    return 1;
 }
