@@ -161,6 +161,27 @@ def main():
         b = arm.data.bones[bn]
         joint_rest[i] = arm_mw[:3, :3] @ np.array(b.tail_local if end == "tail" else b.head_local, dtype=np.float64) + arm_mw[:3, 3]
         joint_bone[i] = bmap[bn]
+    # Guard duro de semántica: el indice 1 es la barbilla (cola de jaw) y el 2
+    # el cuello (cabeza de neck01). Si el rig vuelve a copiar los anclajes MPFB
+    # antiguos, la barbilla queda por debajo del cuello y debe fallar la
+    # exportacion en vez de alimentar el solver con una anatomia invertida.
+    chin_z = float(joint_rest[1, 2])
+    neck_z = float(joint_rest[2, 2])
+    head_z = float(joint_rest[0, 2])
+    jaw = arm.data.bones["jaw"]
+    jaw_head_w = arm_mw[:3, :3] @ np.array(jaw.head_local, dtype=np.float64) + arm_mw[:3, 3]
+    jaw_tail_w = arm_mw[:3, :3] @ np.array(jaw.tail_local, dtype=np.float64) + arm_mw[:3, 3]
+    joint_validation = {
+        "head_z_m": head_z, "chin_z_m": chin_z, "neck_z_m": neck_z,
+        "chin_minus_neck_z_m": chin_z - neck_z,
+        "head_minus_chin_z_m": head_z - chin_z,
+        "jaw_head_z_m": float(jaw_head_w[2]),
+        "jaw_tail_z_m": float(jaw_tail_w[2]),
+    }
+    if not (joint_validation["head_z_m"] > chin_z > neck_z + 0.005):
+        raise SystemExit("T3_JOINT_BARBILLA_CUELLO_INVALIDO:" + json.dumps(joint_validation, ensure_ascii=True))
+    if not (joint_validation["jaw_head_z_m"] > joint_validation["jaw_tail_z_m"]):
+        raise SystemExit("T3_JOINT_PIVOTE_MANDIBULA_INVALIDO:" + json.dumps(joint_validation, ensure_ascii=True))
     # Restricciones (target, parent observado; -1 = usar cabeza del hueso, hueso a rotar)
     constraints = [
         (5, 3, "upperarm01.R"), (7, 5, "lowerarm01.R"),
@@ -339,6 +360,7 @@ def main():
         "errors": {"eval_actual_m": err_eval, "restore_m": restore_err, "projection_px": err_px, "mask_order_m": order_err},
         "pose": {"format_version": 2, "joints": 15, "constraints": [list(c) for c in constraints],
                  "joint_defs": [list(j) for j in joint_defs],
+                 "joint_validation": joint_validation,
                  "convention": "PH_*_L = izquierda de la imagen; T3 .R aparece a la izquierda en vista frontal"},
         "limits": "Primera pieza: carga, shape keys, skinning y proyección en C. Sin cámara/pose estimada ni dosis desde retícula. La referencia px se recalcula con Blender sobre la malla evaluada actual; la anotación angle_000 es de un candidato anterior.",
         "uses_ai": False,

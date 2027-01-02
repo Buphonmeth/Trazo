@@ -15,6 +15,9 @@ import numpy as np
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_t3_rig_facial_reparar import repair_facial_rig
+
 ROOT = Path(__file__).resolve().parent.parent
 OBJ = "Mujer_Base_MPFB"
 ARM = "Mujer_Base_MPFB.rig"
@@ -305,6 +308,10 @@ def main():
     if obj is None or arm is None or obj.type != "MESH" or arm.type != "ARMATURE":
         raise SystemExit("T3_OBJECTS_MISSING")
     facial_armature = attach_facial_accessories(obj, arm)
+    # La base v02 trae los anclajes faciales MPFB sin evaluar sobre la malla
+    # T3. Repararlos en cada aplicación evita que un Guardar del editor
+    # reintroduzca jaw/ojos a z~0.70 y vuelva a invertir barbilla/cuello.
+    facial_rig = repair_facial_rig(obj, arm)
     kb = obj.data.shape_keys.key_blocks
     # La fuente trae los sliders nativos limitados a 0..1. Ampliarlos ANTES
     # de asignar dosis evita que Blender recorte silenciosamente los valores.
@@ -474,6 +481,7 @@ def main():
         "mama_plenitud_lateral": {"schema": "trazo.t3_editor.mama_plenitud_lateral/1", "created_in_candidate_only": True, "key": MAMA_PLENITUD_LATERAL_KEY, "meta": mama_plenitud_meta},
         "facial_follow": facial_follow,
         "facial_armature": facial_armature,
+        "facial_rig": facial_rig,
         "render_framing": render_framing,
         "applied": {"changed_morphs": changes, "changed_count": len(changes), "global_scale": gscale, "other_keys_left_at_source_baseline": True, "morphs_unchanged_from_requested": all(abs(reopened_vals.get(k, 1e9) - float(v)) < 1e-5 for k, v in state_morphs.items()) if reopened_vals else False, "baseline_recorded_for_all_state_keys": actual_base},
         "geometry_metrics_m": {"rule": "bandas mesh-guided de T3_MORPH_TESTS;después normalizado por global_scale para comparar forma en las mismas cotas z del T3 base", "before_shape_normalized": geo_before, "after_shape_normalized": geo_after, "deltas_shape_normalized": deltas, "extents_world": extents, "extent_x_ratio_should_equal_global_scale": scale_uniform_ok, "expected_shape_delta_zero_when_only_scale": len(changes) == 0},

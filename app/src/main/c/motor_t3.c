@@ -707,6 +707,15 @@ static double pose3_prior_w(int i) {
      * solver ajuste escala/cadera antes que doblar la tibia. Peso 10.0 probado
      * en copia temporal: la rodilla pasa de 1.53 a ~0.06 rad y pose.ok=1. */
     if (cidx == 5 || cidx == 7) return 10.0;
+    /* Mandíbula (restricción 9, target 1): tras reparar su pivote real en el
+     * rig T3, la mandíbula ya no puede usarse como una palanca larga para
+     * absorber la profundidad de la cabeza. Sin esta regularización el ajuste
+     * 3D baja el RMS de 13,19 a 8,15 px, pero gira jaw X/Z -1,283 rad y el
+     * gate vigente de 0,75 rad rechaza la pose. Prior X/Z 30,0 mantiene el
+     * giro en el plano y deja la foto en depth 0,689 rad; el umbral no cambia.
+     * Barrido en build (5..80) y banco sintético de 48 casos: holdout limpio
+     * IoU 0,9206 -> 0,9242, jerr 33,74 -> 34,10 mm, ambos PASS. */
+    if (cidx == 9) return 30.0;
     return 3.2;
 }
 

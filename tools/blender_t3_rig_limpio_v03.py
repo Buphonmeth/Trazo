@@ -15,6 +15,9 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_t3_rig_facial_reparar import repair_facial_rig
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build/rig_limpio_v03"
 EXPECTED = "6246ee2c22a4e6a1115eed012bd372c03da7eeaa4f90abee2c6cb4807736d82c"
@@ -119,6 +122,10 @@ def main():
     for pb in new.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
+    # El rig fuente conserva los anclajes faciales MPFB a escala antigua
+    # (z~0.70) aunque la malla T3 ya está a z~1.5. Reconstruirlos desde los
+    # cubos/vértices MPFB presentes en la malla antes de medir el reposo.
+    facial_rig = repair_facial_rig(obj, new)
     rest_after = full_coords()
     rest_max_mm = float(np.linalg.norm(rest_after - rest_before, axis=1).max() * 1000.0)
     if rest_max_mm > 0.005:
@@ -268,6 +275,7 @@ def main():
                  "conserva_geometria_en_reposo": rest_max_mm <= 0.005},
         "tests_cadena": tests,
         "tests_tronco_cuello": torso_tests,
+        "rig_facial": facial_rig,
         "pose": {"yaw_grados": a.yaw_deg, "back_x_grados": a.back_x_deg, "huesos_girados": pose_bones,
                  "vertices_con_desplazamiento_gt_1mm": int((pose_disp > 1).sum()),
                  "desplazamiento_max_mm": round(float(pose_disp.max()), 4)},

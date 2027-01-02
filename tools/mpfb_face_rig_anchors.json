@@ -1,0 +1,444 @@
+{
+  "schema": "trazo.t3_rig_facial_anchors/1",
+  "source": {
+    "rig_default_json": "C:\\Users\\Jesus\\AppData\\Roaming\\Blender Foundation\\Blender\\5.3\\extensions\\user_default\\mpfb\\data\\rigs\\standard\\rig.default.json",
+    "rig_default_json_sha256": "8b949de35c2dd70dbb5094e57a8586c3b9a9f650775a293212581a8f67be6797",
+    "basemesh_vertex_groups_json": "C:\\Users\\Jesus\\AppData\\Roaming\\Blender Foundation\\Blender\\5.3\\extensions\\user_default\\mpfb\\data\\mesh_metadata\\basemesh_vertex_groups.json",
+    "basemesh_vertex_groups_json_sha256": "8cb1417bc55ae5ec8aa99f90734e81ed5fbb556511ff6a2c00e0534b70911444",
+    "note": "Anclajes oficiales MPFB: cubos = rangos de vertices [inicio,fin] inclusivos; vertice/mean = indices directos."
+  },
+  "targets": {
+    "jaw": {
+      "parent": "head",
+      "roll": 0.0,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-mouth"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 991
+      }
+    },
+    "special04": {
+      "parent": "jaw",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "VERTEX",
+        "vertex_index": 991
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-jaw"
+      }
+    },
+    "tongue00": {
+      "parent": "jaw",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "VERTEX",
+        "vertex_index": 991
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-1"
+      }
+    },
+    "tongue01": {
+      "parent": "tongue00",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-1"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-2"
+      }
+    },
+    "tongue02": {
+      "parent": "tongue01",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-2"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-3"
+      }
+    },
+    "tongue03": {
+      "parent": "tongue02",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-3"
+      },
+      "tail": {
+        "strategy": "MEAN",
+        "vertex_indices": [
+          13455,
+          13562
+        ]
+      }
+    },
+    "tongue04": {
+      "parent": "tongue03",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "MEAN",
+        "vertex_indices": [
+          13455,
+          13562
+        ]
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-4"
+      }
+    },
+    "tongue05.L": {
+      "parent": "tongue01",
+      "roll": 1.648195505142212,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-2"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 13535
+      }
+    },
+    "tongue05.R": {
+      "parent": "tongue01",
+      "roll": -1.648195505142212,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-2"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 13435
+      }
+    },
+    "tongue06.L": {
+      "parent": "tongue02",
+      "roll": 1.8919380903244019,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-3"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 13527
+      }
+    },
+    "tongue06.R": {
+      "parent": "tongue02",
+      "roll": -1.8919380903244019,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-tongue-3"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 13427
+      }
+    },
+    "tongue07.L": {
+      "parent": "tongue03",
+      "roll": 2.35176682472229,
+      "head": {
+        "strategy": "MEAN",
+        "vertex_indices": [
+          13455,
+          13562
+        ]
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 13564
+      }
+    },
+    "tongue07.R": {
+      "parent": "tongue03",
+      "roll": -2.35176682472229,
+      "head": {
+        "strategy": "MEAN",
+        "vertex_indices": [
+          13455,
+          13562
+        ]
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 13464
+      }
+    },
+    "eye.L": {
+      "parent": "special05.L",
+      "roll": 2.0617685317993164,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-eye"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-eye-target"
+      }
+    },
+    "eye.R": {
+      "parent": "special05.R",
+      "roll": -2.0617685317993164,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-eye"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-eye-target"
+      }
+    },
+    "orbicularis03.L": {
+      "parent": "special05.L",
+      "roll": -2.7493228912353516,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-eye"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-upperlid"
+      }
+    },
+    "orbicularis03.R": {
+      "parent": "special05.R",
+      "roll": 2.7493228912353516,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-eye"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-upperlid"
+      }
+    },
+    "orbicularis04.L": {
+      "parent": "special05.L",
+      "roll": 2.8857905864715576,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-eye"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-lowerlid"
+      }
+    },
+    "orbicularis04.R": {
+      "parent": "special05.R",
+      "roll": -2.8857905864715576,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-eye"
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-lowerlid"
+      }
+    },
+    "special05.L": {
+      "parent": "special06.L",
+      "roll": -0.4351341128349304,
+      "head": {
+        "strategy": "VERTEX",
+        "vertex_index": 7746
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-l-eye"
+      },
+      "fields": "tail_only"
+    },
+    "special05.R": {
+      "parent": "special06.R",
+      "roll": 0.4351341128349304,
+      "head": {
+        "strategy": "VERTEX",
+        "vertex_index": 1054
+      },
+      "tail": {
+        "strategy": "CUBE",
+        "cube_name": "joint-r-eye"
+      },
+      "fields": "tail_only"
+    },
+    "oris02": {
+      "parent": "special04",
+      "roll": 0.0,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-jaw"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 491
+      }
+    },
+    "oris06.L": {
+      "parent": "special04",
+      "roll": -1.5934910774230957,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-jaw"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 7450
+      }
+    },
+    "oris06.R": {
+      "parent": "special04",
+      "roll": 1.5934910774230957,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-jaw"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 728
+      }
+    },
+    "special03": {
+      "parent": "head",
+      "roll": 3.1415927410125732,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-mouth"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 5134
+      }
+    },
+    "special06.L": {
+      "parent": "head",
+      "roll": -1.847096562385559,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-head-2"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 7746
+      },
+      "fields": "head_only"
+    },
+    "special06.R": {
+      "parent": "head",
+      "roll": 1.847096562385559,
+      "head": {
+        "strategy": "CUBE",
+        "cube_name": "joint-head-2"
+      },
+      "tail": {
+        "strategy": "VERTEX",
+        "vertex_index": 1054
+      },
+      "fields": "head_only"
+    }
+  },
+  "joint_cubes": {
+    "joint-head-2": [
+      [
+        14566,
+        14573
+      ]
+    ],
+    "joint-jaw": [
+      [
+        14542,
+        14549
+      ]
+    ],
+    "joint-l-eye": [
+      [
+        13606,
+        13613
+      ]
+    ],
+    "joint-l-eye-target": [
+      [
+        14086,
+        14093
+      ]
+    ],
+    "joint-l-lowerlid": [
+      [
+        14078,
+        14085
+      ]
+    ],
+    "joint-l-upperlid": [
+      [
+        14094,
+        14101
+      ]
+    ],
+    "joint-mouth": [
+      [
+        14590,
+        14597
+      ]
+    ],
+    "joint-r-eye": [
+      [
+        13614,
+        13621
+      ]
+    ],
+    "joint-r-eye-target": [
+      [
+        14518,
+        14525
+      ]
+    ],
+    "joint-r-lowerlid": [
+      [
+        14510,
+        14517
+      ]
+    ],
+    "joint-r-upperlid": [
+      [
+        14526,
+        14533
+      ]
+    ],
+    "joint-tongue-1": [
+      [
+        14582,
+        14589
+      ]
+    ],
+    "joint-tongue-2": [
+      [
+        14574,
+        14581
+      ]
+    ],
+    "joint-tongue-3": [
+      [
+        14558,
+        14565
+      ]
+    ],
+    "joint-tongue-4": [
+      [
+        14550,
+        14557
+      ]
+    ]
+  }
+}
