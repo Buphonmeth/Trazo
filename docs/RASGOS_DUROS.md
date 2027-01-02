@@ -5,6 +5,12 @@ bajar un error de anchura, porcentaje o promedio. Cualquier candidato que mejore
 una métrica empeorando uno de estos rasgos se marca `RECHAZADO_POR_USUARIO` /
 `INVALIDO`.
 
+> **Vigencia 2027-01-02 (v1.3):** R1–R6 quedan **retirados del contrato vigente**
+> para el motor y las metas actuales y se conservan como histórico. R1–R3 eran
+> objetivos cualitativos de la línea de referencia anterior al motor C de foto;
+> R4–R6 eran reglas de curvas con movimiento simultáneo multi-región. **R7 sigue
+> separado** y no se retira. Ver `CONTRATO_TARGETS_R1_R6.md` v1.3.
+
 | # | Rasgo acordado | Cómo se mide/comprueba | Qué no se permite |
 |---|---|---|---|
 | R1 | **Busto grande, lleno y con caída natural** como en las referencias sin ropa | Volumen, perfil, caída del polo inferior, pliegue inframamario, altura del pezón; vistas frontal y lateral | Reducir cupsize/volumen/caída para estrechar una fila del torso |
@@ -86,28 +92,23 @@ Las referencias desnudas sirven para extraer los detalles anatómicos faltantes 
 
 La evidencia numérica/proxy y el estado de cada regla están en `docs/references/anatomy_targets/R1_R6_TARGETS.json`; la auditoría basal T3 en `T3_BASELINE_AUDIT.json`. R1–R3 siguen cualitativas sin target numérico aprobado; R4/R5 solo proxy hip/shoulder; R6 tiene discrepancia de normalización y no está validado. **Calibración de morphs bloqueada** hasta cerrar targets/tolerancias; no se aplicó ningún morph. Ver protocolo §29.
 
-## Contrato vigente desde 2027-01-02 (v1.2)
+## Contrato vigente desde 2027-01-02 (v1.3)
 
-Los targets ESTRICTAMENTE VIGENTES se separan de las metas del motor en
-[`CONTRATO_TARGETS_R1_R6.md`](CONTRATO_TARGETS_R1_R6.md), aprobado por el
-usuario junto con [`CONTRATO_HERRAMIENTA_T3_RGB_C.md`](CONTRATO_HERRAMIENTA_T3_RGB_C.md).
-El contrato de 2026-12-22 y `R1_R6_TARGETS.json` quedan como evidencia histórica
-de partida, no como el estado de aprobación vigente.
+El contrato de targets anatómicos y el de herramienta están separados:
+[`CONTRATO_TARGETS_R1_R6.md`](CONTRATO_TARGETS_R1_R6.md) y
+[`CONTRATO_HERRAMIENTA_T3_RGB_C.md`](CONTRATO_HERRAMIENTA_T3_RGB_C.md).
+El contrato de 2026-12-22 y `R1_R6_TARGETS.json` son evidencia histórica de
+partida.
 
-- R1–R3: **vigentes**, cualitativos con protocolo aprobado; sin target numérico
-  inventado.
-- R4, R5 y R6: **retirados del contrato vigente** por instrucción del usuario
-  (2027-01-02): «r4 5 y 6 eran para cuando la figura se movia en varias regiones
-  al mismo tiempo no son validas». Eran reglas de la línea de curvas
-  multi-región (6x/8x/10x/12x); no se evalúan, no reciben PASS/FAIL y no
-  bloquean la validación de la base en esta versión. Se conservan como
-  histórico en la tabla original de arriba y en `R1_R6_TARGETS.json`.
-
-Aprobar los targets no valida la base: R1–R3 siguen **no validados**, R7
-0/368233 y `measurement_fit=false` hasta medirlos sobre la geometría final
-aprobada. Cualquier cambio exige nueva versión antes de medir.
-
-**Enmienda 1.2 (2027-01-02):** la enmienda 1.1 (R5 no evaluable/bloqueante)
-queda superada: R5, junto con R4 y R6, se retira del contrato vigente por ser
-reglas de movimiento multi-región. R7 sigue separado. Ver
-`CONTRATO_TARGETS_R1_R6.md` v1.2.
+- **R1–R3: retirados del contrato vigente** por observación del usuario
+  (2027-01-02): «r1 a r3 son reglas para cuando la aplicacion no media fotos ni
+  tenia un modelo base 3d como el actual creo que tambien estan arcaicas». Son
+  objetivos cualitativos de la línea de referencia anterior al motor C de foto,
+  sin target numérico; no se evalúan, no reciben PASS/FAIL y no bloquean.
+- **R4–R6: retirados** en v1.2 por ser reglas de curvas con movimiento
+  simultáneo en varias regiones; no se evalúan ni bloquean.
+- **R1–R6** se conservan como histórico en la tabla original de arriba y en
+  `R1_R6_TARGETS.json`.
+- **R7** sigue separado y vigente: 0/368233.
+- La puerta de aprobación de la base y `measurement_fit` quedan pendientes de
+  nueva definición del usuario; hoy `measurement_fit=false` y T3 NO APROBADO.

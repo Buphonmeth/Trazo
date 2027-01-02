@@ -58,3 +58,7 @@
 - Capa PRODUCTO: retirada documentada de reglas de una línea multi-región que no aplican al motor/meta actual; R1–R3 y R7 se conservan.
 - Activo reutilizable: contrato de targets v1.2 y contrato de herramienta v1.2.
 - ¿Se abandonó alguna parte necesaria del flujo? No.
+
+## Nota posterior (v1.3)
+
+El usuario precisó después: «r1 a r3 son reglas para cuando la aplicacion no media fotos ni tenia un modelo base 3d como el actual creo que tambien estan arcaicas». La v1.3 retira también **R1–R3** del contrato vigente: R1–R6 completos quedan como **histórico** y ninguno es criterio activo de la herramienta C ni de la validación de la base. **R7 sigue separado** (0/368233) y la puerta de base/`measurement_fit` queda pendiente de nueva definición del usuario. Ver `docs/pasadas/2027-01-02_r1_r3_retiradas_motor_actual.md` y `docs/CONTRATO_TARGETS_R1_R6.md` v1.3.

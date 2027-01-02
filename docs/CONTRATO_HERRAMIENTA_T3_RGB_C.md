@@ -1,10 +1,10 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.2 (retirada R4–R6 del contrato vigente)
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.2: R4–R6 anatómicos son reglas históricas de curvas multi-región, retiradas del contrato vigente y no evaluables con esta herramienta de foto.
+- **Versión:** 1.3 (retirada R1–R6 del contrato vigente)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.3: R1–R6 anatómicos son históricos retirados; no son metas de esta herramienta de foto. R7 sigue separado.
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
-- **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos vigentes R1–R3 están en `CONTRATO_TARGETS_R1_R6.md`; R4–R6 quedan como histórico retirado; R7 y la puerta de base son separados.
+- **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 quedan como histórico retirado en `CONTRATO_TARGETS_R1_R6.md`; **R7** y la redefinición de la puerta de base son separados.
 
 ## 1. Versión de referencia al aprobar
 
@@ -55,7 +55,7 @@
 - `apply_validate` debe aceptar la propuesta: mejora del RMS de contorno y sin regresión de IoU más allá de la regla vigente (0,002 en la pasada fina).
 - Si empeora, hay rollback o abstención sin modificar el modelo.
 - Se registran la dosis propuesta, el antes/después de contorno, `applied`, `rolled_back` y el motivo.
-- La propuesta no puede presentarse como validación R1–R3 ni R7.
+- La propuesta no puede presentarse como validación de targets anatómicos retirados ni de R7.
 
 ### E. Validación de la herramienta (no del modelo)
 
@@ -64,7 +64,7 @@
 - Por caso:
   - si la entrada cumple pose/cobertura/IoU de entrada, debe producir una propuesta validada o una abstención motivada cuando no haya señal;
   - si la entrada es un control negativo, debe abstenerse o rechazar sin aplicar;
-  - fallo crítico: aplicar sin validación, peor contorno, corrupción del modelo/fuente, pérdida de rig/UV/morphs o presentar el resultado como R1–R3/R7.
+  - fallo crítico: aplicar sin validación, peor contorno, corrupción del modelo/fuente, pérdida de rig/UV/morphs o presentar el resultado como validación anatómica R1–R6 o R7.
 - Criterio de suficiencia: **≥ 90 % de casos definidos sin fallo crítico**, salvo umbral distinto fijado por el usuario antes de probar.
 
 ### F. Salida y exportación
@@ -79,19 +79,19 @@
 - La integración nativa «Generar desde vídeo» y su clic real son **T4**.
 - La prueba con slider real en la ventana, el guardado/reapertura nativo y la cadencia de 60 FPS del add-on se registran como integración de producto, no como validación anatómica.
 - El T3 oficial de **vídeo real** (T2 v2 real → T3) sigue su propio contrato del plan; este documento no lo sustituye.
-- **R4–R6 anatómicos retirados del contrato vigente:** eran reglas de la línea de curvas multi-región; una foto frontal con 15 puntos no permite evaluarlas. Quedan como histórico, no se usan como PASS/FAIL ni como bloqueo en esta versión; R7 sigue separado.
+- **R1–R6 anatómicos retirados del contrato vigente:** son reglas históricas (R1–R3 de la línea de referencia anterior al motor C; R4–R6 de curvas multi-región). Una foto frontal con 15 puntos no las evalúa. No se usan como PASS/FAIL ni como bloqueo; **R7** sigue separado.
 
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
 - **Medición de la foto de prueba:** `pose.ok=1`, RMS 9,585262 px, máximo 22,230721, `quality=0,945970`, `depth=0,689340`; IoU global 0,868890; BRAZO_SUP_L 0,662966; BRAZO_SUP_R 0,720468. Es un **caso de desarrollo**, no la validación de la matriz.
 - **Pendiente para dar por suficiente la herramienta:** matriz de casos independientes con holdout y ≥ 90 %; exportación/reimportación GLB del candidato; prueba nativa con slider/ventana y cadencia de 60 FPS; cierre de la procedencia de anotación del registro; decisión sobre la geometría final.
-- **R4–R6:** retirados del contrato vigente por decisión del usuario (reglas de curvas multi-región); no son PASS/FAIL ni bloqueo en esta versión. **R1–R3** siguen pendientes y **R7** sigue en 0/368233.
-- **Aprobar este contrato no aprueba la herramienta ni la base.** T3 sigue **NO APROBADO**; `measurement_fit=false`; R1–R3 no validados; R7 0/368233.
+- **R1–R6:** retirados del contrato vigente por decisión del usuario; no son PASS/FAIL ni bloqueo en esta versión. **R7** sigue separado en 0/368233.
+- **Aprobar este contrato no aprueba la herramienta ni la base.** T3 sigue **NO APROBADO**; `measurement_fit=false`; R7 0/368233.
 
 ## 6. Versionado y aprobación
 
-- Versión 1.0 aprobada por el usuario el 2027-01-02; enmienda 1.2 registrada el mismo día por la retirada de R4–R6. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
+- Versión 1.0 aprobada por el usuario el 2027-01-02; enmiendas 1.2 (R4–R6) y 1.3 (R1–R3) registradas el mismo día. Cambiar umbrales, entradas, salidas o la propia herramienta exige una nueva versión aprobada **antes** de medir.
 - No se cambian umbrales después de ver resultados.
 - La aprobación la registra el usuario; los agentes no se autoprueban la suficiencia.
 
