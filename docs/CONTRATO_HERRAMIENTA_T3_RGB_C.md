@@ -1,8 +1,8 @@
 # Contrato de herramienta — T3-RGB C (medición por foto)
 
 - **Fecha:** 2027-01-02
-- **Versión:** 1.0
-- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos».
+- **Versión:** 1.1 (nota R5 sobre la 1.0)
+- **Estado:** **APROBADO** por instrucción del usuario: «pues a separar y aprobar los dos contratos». Nota 1.1: R5 anatómico no es evaluable con esta herramienta (ver contrato de targets, enmienda 1.1).
 - **Ámbito:** rama **T3-RGB C** de medición por foto con 15 puntos manuales. **No redefine el T3 oficial de vídeo real** del `PLAN_INICIAL_MOTOR_PROPORCIONES.md` ni la integración nativa T4.
 - **Regla de separación:** este contrato fija las **metas de la herramienta**. Los targets anatómicos R1–R6 están en `CONTRATO_TARGETS_R1_R6.md`; R7 y la puerta de base son separados.
 
@@ -79,12 +79,14 @@
 - La integración nativa «Generar desde vídeo» y su clic real son **T4**.
 - La prueba con slider real en la ventana, el guardado/reapertura nativo y la cadencia de 60 FPS del add-on se registran como integración de producto, no como validación anatómica.
 - El T3 oficial de **vídeo real** (T2 v2 real → T3) sigue su propio contrato del plan; este documento no lo sustituye.
+- **R5 anatómico no es evaluable con esta herramienta:** una foto frontal con 15 puntos no permite comparar curvas 6x/8x/10x/12x ni medir por separado el crecimiento 3D de cadera, busto, glúteos, muslos y pantorrillas. R5 queda como regla de base pendiente de un validador multicurva/3D; este contrato no lo cubre.
 
 ## 5. Estado al aprobar este contrato
 
 - **Cumplido en la versión de referencia:** integridad del modelo; selftest de 54 fotogramas; `test_core`; carga/pose/reticula/inferencia/aplicación en memoria; exportación de bin/manifiesto; registro verificado contra el bin; canal de memoria compartida C→Blender y poll del add-on.
 - **Medición de la foto de prueba:** `pose.ok=1`, RMS 9,585262 px, máximo 22,230721, `quality=0,945970`, `depth=0,689340`; IoU global 0,868890; BRAZO_SUP_L 0,662966; BRAZO_SUP_R 0,720468. Es un **caso de desarrollo**, no la validación de la matriz.
 - **Pendiente para dar por suficiente la herramienta:** matriz de casos independientes con holdout y ≥ 90 %; exportación/reimportación GLB del candidato; prueba nativa con slider/ventana y cadencia de 60 FPS; cierre de la procedencia de anotación del registro; decisión sobre la geometría final.
+- **R5:** fuera de este contrato; no evaluable con el motor/meta actuales y bloqueante para la validación de la base.
 - **Aprobar este contrato no aprueba la herramienta ni la base.** T3 sigue **NO APROBADO**; `measurement_fit=false`; R1–R6 no validados; R7 0/368233.
 
 ## 6. Versionado y aprobación

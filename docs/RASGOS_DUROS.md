@@ -105,3 +105,10 @@ de partida, no como el estado de aprobación vigente.
 Aprobar los targets no valida la base: R1–R6 siguen **no validados**, R7
 0/368233 y `measurement_fit=false` hasta medirlos sobre la geometría final
 aprobada. Cualquier cambio exige nueva versión antes de medir.
+
+**Enmienda R5 (2027-01-02):** R5 sigue siendo regla dura, pero **no es
+evaluable con el motor C de foto ni con la meta actual** (una foto frontal, 15
+puntos, sin curvas 6x–12x ni medición 3D separada de glúteo/cadera). Queda
+**NO EVALUABLE / BLOQUEANTE** para la validación de la base hasta que exista un
+validador multicurva/3D aprobado. No se borra ni se rebaja R5; ver enmienda 1.1
+en `CONTRATO_TARGETS_R1_R6.md`.
